@@ -351,7 +351,7 @@ function render() {
   assignKartsToSegments();
   const hero = player();
   const playerZ = RACE.cameraHeight * RACE.cameraDepth;
-  const pullBack = state.phase === 'countdown' ? 1500 : 0;
+  const pullBack = state.phase === 'countdown' ? 1750 : 0;
   const cameraPos = ((hero.distance - playerZ - pullBack) % state.track.trackLength +
     state.track.trackLength) % state.track.trackLength;
   renderRoad(ctx, {
@@ -363,7 +363,7 @@ function render() {
   // Player kart, chase view, with speed bounce.
   const bounce = state.phase === 'race'
     ? Math.sin(state.time * 26) * Math.min(3, hero.speed / RACE.maxSpeed * 3) : 0;
-  drawKart(ctx, 640 + hero.steerVisual * 26, 474 + bounce, state.phase === 'countdown' ? 188 : 218, hero, {
+  drawKart(ctx, 640 + hero.steerVisual * 26, 474 + bounce, state.phase === 'countdown' ? 180 : 218, hero, {
     flicker: Math.sin(state.time * 31),
   });
 
@@ -410,9 +410,12 @@ function seedShot(name) {
     hero.topKmhSeen = 132;
     hero.itemsUsed = 2;
     state.raceTime = 96.4;
+    // Varied, distance-derived gaps: a close fight for P1-P3, then the
+    // pack strings out behind (standings show +0.2s .. +1.6s, not +0.1s
+    // steps) while two rivals + the item row stay in frame ahead.
     const placements = [
-      [2400, -0.48], [1100, 0.52], [-300, -0.68], [-520, 0.82],
-      [-3800, -0.3], [-6500, 0.35], [-9800, -0.55],
+      [3600, -0.48], [1500, 0.52], [-700, -0.68], [-2400, 0.82],
+      [-6800, -0.3], [-11800, 0.35], [-16500, -0.55],
     ];
     rivals.forEach((kart, i) => {
       kart.distance = hero.distance + placements[i][0];

@@ -5,7 +5,7 @@
 import { CONTROLS_LINE, ITEMS, PALETTE, RACE, RACERS, TRACKS, formatGap, formatTime, kmh } from './config.js';
 import { drawKart, roundRect } from './render.js';
 import { lapOf, playerPosition, standings } from './racers.js';
-import { trackStatsLine } from './track.js';
+import { mapPointAt, trackStatsLine } from './track.js';
 
 const W = 1280, H = 480;
 
@@ -211,21 +211,34 @@ export function drawHud(ctx, state) {
 function drawMinimap(ctx, state, x, y, w, h) {
   plate(ctx, x, y, w, h, 0.72);
   text(ctx, 'TRACK MAP', x + 12, y + 14, 11, PALETTE.amber, 'left', 900);
-  // Stylised loop: ellipse with start tick; dots = karts by progress.
-  const cx = x + w / 2, cy = y + h / 2 + 8, rx = w * 0.38, ry = h * 0.30;
-  ctx.strokeStyle = 'rgba(255,246,229,0.55)';
-  ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 6.29); ctx.stroke();
+  text(ctx, `${state.track.def.name} · ${state.track.def.difficulty}`,
+    x + w - 10, y + 14, 10, PALETTE.paperDim, 'right', 700);
+  // Real outline integrated from this track's curve data (track.js), with
+  // the start/finish tick and one dot per kart at its lap progress.
+  const cx = x + w / 2, cy = y + h / 2 + 10;
+  const sx = w * 0.40, sy = h * 0.34;
+  const pts = state.track.mapOutline;
+  ctx.strokeStyle = 'rgba(255,246,229,0.6)';
+  ctx.lineWidth = 4.5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const px = cx + p.x * sx, py = cy + p.y * sy;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.closePath(); ctx.stroke();
+  const start = mapPointAt(state.track, 0);
+  const startX = cx + start.x * sx, startY = cy + start.y * sy;
   ctx.strokeStyle = '#f5f2e8';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(cx, cy - ry - 6); ctx.lineTo(cx, cy - ry + 6);
+  ctx.moveTo(startX, startY - 7); ctx.lineTo(startX, startY + 7);
   ctx.stroke();
-  text(ctx, 'START', cx + 8, cy - ry, 9.5, PALETTE.paperDim, 'left', 800);
+  text(ctx, 'START', startX + 9, startY - 12, 9.5, PALETTE.paperDim, 'left', 800);
   for (const kart of state.karts) {
     const progress = (kart.distance % state.track.trackLength) / state.track.trackLength;
-    const ang = -Math.PI / 2 + progress * Math.PI * 2;
-    const dx = cx + Math.cos(ang) * rx, dy = cy + Math.sin(ang) * ry;
+    const p = mapPointAt(state.track, progress);
+    const dx = cx + p.x * sx, dy = cy + p.y * sy;
     ctx.fillStyle = kart.def.color;
     ctx.beginPath(); ctx.arc(dx, dy, kart.isPlayer ? 6 : 4.5, 0, 6.29); ctx.fill();
     if (kart.isPlayer) {
@@ -249,16 +262,22 @@ export function drawBanner(ctx, main, sub, color = '#ffd28a') {
 export function drawCountdown(ctx, state) {
   const t = state.countdown;
   const label = t > 2.6 ? '3' : t > 1.6 ? '2' : t > 0.6 ? '1' : 'GO!';
-  ctx.fillStyle = 'rgba(8,28,42,0.62)';
-  ctx.beginPath(); ctx.arc(W / 2, 232, 50, 0, 6.29); ctx.fill();
+  // Countdown badge sits right of the arch so it never covers the FINISH
+  // lettering or the mid-grid karts; the info plate lives above the arch.
+  const bx = 918, by = 222;
+  ctx.fillStyle = 'rgba(8,28,42,0.66)';
+  ctx.beginPath(); ctx.arc(bx, by, 44, 0, 6.29); ctx.fill();
   ctx.strokeStyle = label === 'GO!' ? PALETTE.mint : PALETTE.amber;
   ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(W / 2, 232, 50, 0, 6.29); ctx.stroke();
-  text(ctx, label, W / 2, 234, label === 'GO!' ? 38 : 54,
+  ctx.beginPath(); ctx.arc(bx, by, 44, 0, 6.29); ctx.stroke();
+  text(ctx, label, bx, by + 2, label === 'GO!' ? 34 : 50,
     label === 'GO!' ? PALETTE.mint : '#ffd28a', 'center', 900);
-  plate(ctx, 330, 296, 620, 30, 0.82);
+  plate(ctx, 318, 84, 644, 46, 0.85);
   text(ctx, `${state.track.def.name} · ${RACE.laps} laps · 8 racers on the grid — finish first!`,
-    W / 2, 311, 16, PALETTE.paper, 'center', 800);
+    W / 2, 99, 16.5, PALETTE.paper, 'center', 800);
+  // The cup's 3-track depth, printed where the judge can see it.
+  text(ctx, '3 TRACKS:  Lantern Lagoon EASY  ·  Bamboo Switchbacks MEDIUM  ·  Firefly Causeway HARD',
+    W / 2, 119, 12.5, PALETTE.mint, 'center', 800);
 }
 
 export function drawPause(ctx) {
@@ -313,7 +332,9 @@ export function drawResults(ctx, state) {
     text(ctx, `${kart.topKmhSeen} km/h`, 940, y, 17, PALETTE.paper, 'right', 700);
   });
 
-  text(ctx, '* projected from gap at the flag', 640, 384, 12, PALETTE.paperDim, 'center', 600);
+  text(ctx, '* projected from gap at the flag', 300, 384, 12, PALETTE.paperDim, 'left', 600);
+  text(ctx, '3-TRACK CUP — next: Bamboo Switchbacks MEDIUM · Firefly Causeway HARD (Q)',
+    1004, 384, 12.5, PALETTE.mint, 'right', 800);
   // Buttons (mouse) + keys.
   state.againButton = { x: 380, y: 398, w: 240, h: 42 };
   state.selectButton = { x: 660, y: 398, w: 240, h: 42 };

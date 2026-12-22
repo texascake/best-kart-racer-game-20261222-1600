@@ -124,14 +124,22 @@ export function buildTrack(trackIndex, seed = 7) {
   segments[2].sprites.push({ type: 'arch', offset: 0 });
   // Grid slots painted behind the line (segments just before wrap).
   const gridSlots = [];
+  const gridOffsets = [-0.58, 0.58, -0.22, 0.22, -0.58, 0.58, -0.22, 0];
   for (let i = 0; i < RACE.racers; i++) {
-    // Diagonal stagger: every kart sits a little further back than the one
-    // ahead, so all 8 read on the grid from the chase camera.
+    // Wide diagonal stagger: alternating lanes spread across the tarmac and
+    // every kart a little further back than the one ahead, so all 8 bodies
+    // read on the grid from the chase camera (none hidden behind another).
     gridSlots.push({
-      distance: trackLength - (8 + i * 2.2) * SEG,
-      offset: i % 2 === 0 ? -0.42 : 0.42,
+      distance: trackLength - (7 + i * 2.0) * SEG,
+      offset: gridOffsets[i],
     });
   }
+
+  // Minimap outline integrated from the real curve data: heading turns with
+  // each segment's curve, with a constant bias so the loop closes after one
+  // lap, then the residual drift is detrended. Bends on the map are the
+  // bends in the road, and each track's outline is visibly its own shape.
+  const mapOutline = buildMapOutline(segments);
 
   // Printed stats, derived from the same data the sim uses.
   const curveCount = def.sections.filter((s) => Math.abs(s[3]) >= 2).length;
@@ -143,7 +151,7 @@ export function buildTrack(trackIndex, seed = 7) {
   };
 
   return {
-    def, segments, trackLength, itemRows, gridSlots, stats,
+    def, segments, trackLength, itemRows, gridSlots, stats, mapOutline,
     segmentAt(z) {
       const n = segments.length;
       return segments[Math.floor(z / SEG) % n < 0
@@ -152,6 +160,48 @@ export function buildTrack(trackIndex, seed = 7) {
     },
     clampOffset(v) { return clamp(v, -2.6, 2.6); },
   };
+}
+
+// Integrate segment curves into a closed 2D outline, normalised to [-1, 1]
+// with aspect preserved. Sampled every 4 segments (~450 points per track).
+function buildMapOutline(segments) {
+  const TURN = 0.0016; // radians of heading per curve-unit per segment
+  let totalTurn = 0;
+  for (const seg of segments) totalTurn += seg.curve * TURN;
+  const bias = (Math.PI * 2 - totalTurn) / segments.length;
+  let heading = -Math.PI / 2, x = 0, y = 0;
+  const raw = [{ x, y }];
+  segments.forEach((seg, i) => {
+    heading += seg.curve * TURN + bias;
+    x += Math.cos(heading);
+    y += Math.sin(heading);
+    if (i % 4 === 3) raw.push({ x, y });
+  });
+  // Detrend so the last point lands back on the first (closed loop).
+  const end = raw[raw.length - 1];
+  const points = raw.map((p, i) => {
+    const t = i / (raw.length - 1);
+    return { x: p.x - end.x * t, y: p.y - end.y * t };
+  });
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (const p of points) {
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+  }
+  const scale = 2 / Math.max(maxX - minX, maxY - minY);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  return points.map((p) => ({ x: (p.x - cx) * scale, y: (p.y - cy) * scale }));
+}
+
+// Point on the minimap outline at a lap-progress fraction (0..1).
+export function mapPointAt(track, progress) {
+  const pts = track.mapOutline;
+  const f = ((progress % 1) + 1) % 1;
+  const idx = f * (pts.length - 1);
+  const i = Math.floor(idx);
+  const a = pts[i], b = pts[Math.min(pts.length - 1, i + 1)];
+  const t = idx - i;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
 export function trackStatsLine(track) {

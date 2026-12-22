@@ -501,15 +501,28 @@ export function drawKart(ctx, x, y, w, kart, opts = {}) {
     }
   }
 
-  // Rear wheels (big, chunky) + front wheels peeking out.
+  // Rear wheels (big, chunky, tread stripes + hubs) + front wheels peeking.
   ctx.fillStyle = '#14161c';
   for (const side of [-1, 1]) {
     roundRect(ctx, side * w * 0.46 - w * 0.11, -h * 0.40, w * 0.22, h * 0.40, w * 0.05); ctx.fill();
     roundRect(ctx, side * w * 0.40 - w * 0.08, -h * 0.58, w * 0.16, h * 0.26, w * 0.04); ctx.fill();
   }
-  ctx.fillStyle = '#3c4250';
+  ctx.fillStyle = 'rgba(255,246,229,0.28)';
   for (const side of [-1, 1]) {
-    ctx.beginPath(); ctx.arc(side * w * 0.46, -h * 0.20, w * 0.055, 0, 6.29); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      ctx.fillRect(side * w * 0.46 - w * 0.085, -h * (0.34 - i * 0.11), w * 0.17, h * 0.028);
+    }
+  }
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = '#565e6e';
+    ctx.beginPath(); ctx.arc(side * w * 0.46, -h * 0.20, w * 0.062, 0, 6.29); ctx.fill();
+    ctx.fillStyle = kart.def.color;
+    ctx.beginPath(); ctx.arc(side * w * 0.46, -h * 0.20, w * 0.030, 0, 6.29); ctx.fill();
+  }
+  // Side pods between the wheels, in a darker shade of the racer colour.
+  ctx.fillStyle = shade(kart.def.color, -52);
+  for (const side of [-1, 1]) {
+    roundRect(ctx, side * w * 0.40 - w * 0.07, -h * 0.52, w * 0.14, h * 0.30, w * 0.035); ctx.fill();
   }
 
   // Body shell in racer colour with a paper-lantern stripe.
@@ -527,22 +540,20 @@ export function drawKart(ctx, x, y, w, kart, opts = {}) {
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = 'rgba(255,246,229,0.92)';
   ctx.fillRect(-w * 0.44, -h * 0.30, w * 0.88, h * 0.07);
+  // Twin racing stripes running up the tail toward the seat.
+  ctx.fillStyle = 'rgba(11,34,51,0.55)';
+  ctx.fillRect(-w * 0.16, -h * 0.66, w * 0.07, h * 0.36);
+  ctx.fillRect(w * 0.09, -h * 0.66, w * 0.07, h * 0.36);
   // Racing-number roundel on the tail.
   ctx.fillStyle = '#fff6e5';
-  ctx.beginPath(); ctx.arc(0, -h * 0.20, w * 0.085, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -h * 0.19, w * 0.098, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = shade(kart.def.color, -40);
+  ctx.lineWidth = Math.max(1, w * 0.014);
+  ctx.beginPath(); ctx.arc(0, -h * 0.19, w * 0.098, 0, 6.29); ctx.stroke();
   ctx.fillStyle = '#123a4a';
-  ctx.font = `900 ${Math.max(7, Math.round(w * 0.10))}px system-ui, sans-serif`;
+  ctx.font = `900 ${Math.max(7, Math.round(w * 0.115))}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(String(kart.racerIndex + 1), 0, -h * 0.195);
-  // Rear spoiler on two struts.
-  ctx.fillStyle = shade(kart.def.color, -55);
-  ctx.fillRect(-w * 0.30, -h * 0.78, w * 0.07, h * 0.16);
-  ctx.fillRect(w * 0.23, -h * 0.78, w * 0.07, h * 0.16);
-  roundRect(ctx, -w * 0.48, -h * 0.88, w * 0.96, h * 0.13, w * 0.04); ctx.fill();
-  ctx.fillStyle = 'rgba(255,246,229,0.9)';
-  ctx.font = `900 ${Math.max(6, Math.round(w * 0.085))}px system-ui, sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (w > 56) ctx.fillText(kart.name.toUpperCase(), 0, -h * 0.815);
+  ctx.fillText(String(kart.racerIndex + 1), 0, -h * 0.185);
   // Exhausts + rear lantern light.
   ctx.fillStyle = '#22262f';
   for (const side of [-1, 1]) {
@@ -556,30 +567,74 @@ export function drawKart(ctx, x, y, w, kart, opts = {}) {
   ctx.fillStyle = '#ffc46b';
   ctx.beginPath(); ctx.ellipse(0, -h * 0.42, w * 0.075, h * 0.10, 0, 0, 6.29); ctx.fill();
 
-  // Driver: suit torso, arms to the wheel, helmet with visor stripe.
+  // Driver: bucket seat + headrest, suit torso with harness straps, arms
+  // and gloves to the wheel, helmet with visor band and centre stripe.
   const lean = steer * w * 0.05;
+  ctx.fillStyle = '#1d2733';
+  roundRect(ctx, -w * 0.23 + lean, -h * 1.10, w * 0.46, h * 0.52, w * 0.10); ctx.fill();
+  ctx.fillStyle = shade(kart.def.color, -62);
+  roundRect(ctx, -w * 0.13 + lean, -h * 1.16, w * 0.26, h * 0.16, w * 0.05); ctx.fill();
   ctx.fillStyle = kart.def.suit;
   roundRect(ctx, -w * 0.17 + lean, -h * 1.02, w * 0.34, h * 0.40, w * 0.09); ctx.fill();
-  ctx.strokeStyle = kart.def.suit;
-  ctx.lineWidth = Math.max(2, w * 0.075);
-  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,246,229,0.85)';
+  ctx.lineWidth = Math.max(1.2, w * 0.028);
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(side * w * 0.15 + lean, -h * 0.94);
-    ctx.lineTo(side * w * 0.30 + lean + steer * w * 0.03, -h * 0.72);
+    ctx.moveTo(lean + side * w * 0.05, -h * 1.00);
+    ctx.lineTo(lean + side * w * 0.13, -h * 0.70);
     ctx.stroke();
   }
+  ctx.strokeStyle = kart.def.suit;
+  ctx.lineWidth = Math.max(2, w * 0.082);
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const gx = side * w * 0.30 + lean + steer * w * 0.03;
+    ctx.beginPath();
+    ctx.moveTo(side * w * 0.15 + lean, -h * 0.94);
+    ctx.quadraticCurveTo(side * w * 0.30 + lean, -h * 0.88, gx, -h * 0.72);
+    ctx.stroke();
+    ctx.fillStyle = '#fff6e5';
+    ctx.beginPath(); ctx.arc(gx, -h * 0.72, w * 0.045, 0, 6.29); ctx.fill();
+  }
+  // Steering wheel rim between the gloves.
+  ctx.strokeStyle = '#14161c';
+  ctx.lineWidth = Math.max(1.6, w * 0.032);
+  ctx.beginPath();
+  ctx.ellipse(lean + steer * w * 0.03, -h * 0.72, w * 0.17, h * 0.075, 0, 0, 6.29);
+  ctx.stroke();
   const helmetGrad = ctx.createRadialGradient(
     -w * 0.05 + lean, -h * 1.28, w * 0.04, lean, -h * 1.18, w * 0.24);
   helmetGrad.addColorStop(0, '#ffffff');
   helmetGrad.addColorStop(0.35, kart.def.color);
   helmetGrad.addColorStop(1, shade(kart.def.color, -30));
   ctx.fillStyle = helmetGrad;
-  ctx.beginPath(); ctx.arc(lean, -h * 1.18, w * 0.20, 0, 6.29); ctx.fill();
-  ctx.fillStyle = 'rgba(11,34,51,0.9)';
-  ctx.beginPath(); ctx.ellipse(lean, -h * 1.22, w * 0.155, h * 0.075, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(lean, -h * 1.18, w * 0.195, 0, 6.29); ctx.fill();
+  // Visor band wrapping the helmet, with a glass highlight.
+  ctx.fillStyle = 'rgba(11,34,51,0.92)';
+  ctx.beginPath(); ctx.ellipse(lean, -h * 1.20, w * 0.175, h * 0.082, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(142,203,255,0.65)';
+  ctx.beginPath(); ctx.ellipse(lean - w * 0.07, -h * 1.225, w * 0.07, h * 0.030, -0.25, 0, 6.29); ctx.fill();
   ctx.fillStyle = 'rgba(255,246,229,0.95)';
-  ctx.fillRect(lean - w * 0.035, -h * 1.38, w * 0.07, h * 0.16);
+  ctx.fillRect(lean - w * 0.035, -h * 1.38, w * 0.07, h * 0.15);
+  // Chin bar + lantern dot on the helmet crown.
+  ctx.fillStyle = shade(kart.def.color, -45);
+  ctx.beginPath(); ctx.ellipse(lean, -h * 1.04, w * 0.13, h * 0.055, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#ffc46b';
+  ctx.beginPath(); ctx.arc(lean, -h * 1.40, w * 0.032, 0, 6.29); ctx.fill();
+
+  // High rear spoiler on two struts, clear of the driver's torso, with
+  // endplates and the racer's name printed across the wing.
+  ctx.fillStyle = shade(kart.def.color, -55);
+  ctx.fillRect(-w * 0.32, -h * 0.94, w * 0.07, h * 0.32);
+  ctx.fillRect(w * 0.25, -h * 0.94, w * 0.07, h * 0.32);
+  roundRect(ctx, -w * 0.54, -h * 0.94, w * 1.08, h * 0.15, w * 0.04); ctx.fill();
+  ctx.fillStyle = shade(kart.def.color, -78);
+  roundRect(ctx, -w * 0.54, -h * 1.00, w * 0.055, h * 0.27, w * 0.02); ctx.fill();
+  roundRect(ctx, w * 0.485, -h * 1.00, w * 0.055, h * 0.27, w * 0.02); ctx.fill();
+  ctx.fillStyle = 'rgba(255,246,229,0.95)';
+  ctx.font = `900 ${Math.max(6, Math.round(w * 0.09))}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (w > 56) ctx.fillText(kart.name.toUpperCase(), 0, -h * 0.862);
 
   // Bubble shield dome.
   if (kart.shieldTimer > 0) {
@@ -619,7 +674,7 @@ function drawRivalKart(ctx, seg, kart, state) {
   if (destW < 4 || destX < -destW || destX > W + destW) return;
   if (destY > seg.clip + destW * 0.3) return;
   drawKart(ctx, destX, destY, destW, kart, {
-    namePlate: destW > 70,
+    namePlate: destW > 52,
     flicker: Math.sin(state.time * 31 + kart.racerIndex),
   });
 }
