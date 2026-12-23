@@ -66,7 +66,7 @@ Deterministic seeded states of the real game (see `shots.json`):
 2. `screenshots/2-grid.jpg` — cup race 1/3, Bamboo Switchbacks dawn grid,
    8 named karts, countdown, stat bars, FINISH arch
 3. `screenshots/3-final.jpg` — cup race 3/3, Lantern Lagoon night, final
-   lap P2 chasing the leader under the arch, shield up, chili held
+   lap P2 chasing the leader under the arch, shield up, firefly magnet held
 4. `screenshots/4-results.jpg` — cup results: times, best laps, items,
    top speeds, points earned and cup totals
 

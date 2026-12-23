@@ -485,14 +485,14 @@ function seedShot(name) {
   if (name === 'final') {
     // Cup race 3/3, Lantern Lagoon night, final lap P2 chasing the leader
     // under the FINISH arch (+0.3 s, rival visible), bubble shield up after
-    // it blocked a magnet, chili held for the run to the line.
+    // it blocked a magnet, firefly magnet held for the run to the line.
     hero.distance = 2 * track.trackLength + (track.segments.length - 18) * RACE.segmentLength;
     hero.offset = 0.18;
     hero.speed = RACE.maxSpeed * 0.92;
     hero.steerVisual = -0.25;
     hero.driftCharge = 0.52;
     hero.shieldTimer = 8;
-    hero.item = 'chili';
+    hero.item = 'magnet';
     hero.currentLap = 3;
     hero.lapTimes = [49.1, 47.8];
     hero.lapStartTime = 96.9;

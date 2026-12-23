@@ -287,7 +287,9 @@ export function drawCountdown(ctx, state) {
   const hero = state.karts.find((k) => k.isPlayer);
   if (hero) {
     plate(ctx, 14, 268, 218, 114, 0.85);
-    text(ctx, `YOUR KART — ${hero.name.toUpperCase()}`, 26, 284, 13, PALETTE.amber, 'left', 900);
+    // Kart number = the tail roundel (racerIndex + 1), not race position:
+    // Mira starts P8 on the grid wearing kart #1.
+    text(ctx, `YOUR KART #${hero.racerIndex + 1} — ${hero.name.toUpperCase()}`, 26, 284, 13, PALETTE.amber, 'left', 900);
     const bars = [['SPEED', hero.def.speed], ['ACCEL', hero.def.accel], ['HANDLING', hero.def.grip]];
     bars.forEach(([label, value], i) => {
       const y = 306 + i * 25;
@@ -311,7 +313,9 @@ export function drawPause(ctx) {
 
 // --- results ---------------------------------------------------------------------
 export function drawResults(ctx, state) {
-  ctx.fillStyle = 'rgba(6,22,34,0.66)';
+  // Near-opaque backdrop: the race HUD underneath must not read as messy
+  // fragments around the modal edges.
+  ctx.fillStyle = 'rgba(6,22,34,0.90)';
   ctx.fillRect(0, 0, W, H);
   const rows = standings(state.karts);
   const playerRow = rows.find((r) => r.kart.isPlayer);
