@@ -44,6 +44,7 @@ const STARS = Array.from({ length: 130 }, (_, i) => ({
 }));
 
 export function drawBackground(ctx, track, skyOffset, time) {
+  const theme = track.def.theme;
   const [top, mid, glow] = track.def.sky;
   const grad = ctx.createLinearGradient(0, 0, 0, H * 0.62);
   grad.addColorStop(0, top);
@@ -54,60 +55,123 @@ export function drawBackground(ctx, track, skyOffset, time) {
 
   // Stars + moon with lantern-like halo.
   for (const s of STARS) {
-    const a = 0.35 + 0.45 * Math.abs(Math.sin(time * 0.7 + s.tw * 6.28));
+    const a = theme.starAlpha * (0.35 + 0.45 * Math.abs(Math.sin(time * 0.7 + s.tw * 6.28)));
     ctx.fillStyle = `rgba(255,246,229,${a.toFixed(2)})`;
     ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 6.29); ctx.fill();
   }
   const moonX = W * 0.82 - (skyOffset % 60);
-  const halo = ctx.createRadialGradient(moonX, 62, 8, moonX, 62, 90);
-  halo.addColorStop(0, 'rgba(255,210,138,0.55)');
-  halo.addColorStop(1, 'rgba(255,210,138,0)');
-  ctx.fillStyle = halo;
-  ctx.fillRect(moonX - 95, -30, 190, 190);
-  ctx.fillStyle = '#ffe9bd';
-  ctx.beginPath(); ctx.arc(moonX, 62, 27, 0, 6.29); ctx.fill();
-  ctx.fillStyle = 'rgba(214,178,110,0.5)';
-  ctx.beginPath(); ctx.arc(moonX - 9, 54, 5, 0, 6.29); ctx.fill();
-  ctx.beginPath(); ctx.arc(moonX + 10, 72, 4, 0, 6.29); ctx.fill();
-
-  // Distant stilt-house skyline silhouette with lit windows, parallaxed.
   const horizon = H * 0.46;
-  ctx.fillStyle = 'rgba(6,26,38,0.92)';
-  ctx.beginPath();
-  ctx.moveTo(0, horizon);
-  for (let x = 0; x <= W; x += 32) {
-    const px = x + ((skyOffset * 0.35) % 32);
-    const peak = 26 + 34 * Math.abs(Math.sin((x + skyOffset * 2) * 0.011));
-    ctx.lineTo(px, horizon - peak);
-    ctx.lineTo(px + 16, horizon - peak - 12);
-  }
-  ctx.lineTo(W, horizon);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,184,77,0.85)';
-  for (let i = 0; i < 46; i++) {
-    const wx = ((i * 173 + Math.floor(skyOffset * 0.35)) % W + W) % W;
-    const wy = horizon - 12 - ((i * 47) % 46);
-    ctx.fillRect(wx, wy, 4, 5);
+  if (theme.celestial === 'moon') {
+    const halo = ctx.createRadialGradient(moonX, 62, 8, moonX, 62, 90);
+    halo.addColorStop(0, 'rgba(255,210,138,0.55)');
+    halo.addColorStop(1, 'rgba(255,210,138,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(moonX - 95, -30, 190, 190);
+    ctx.fillStyle = '#ffe9bd';
+    ctx.beginPath(); ctx.arc(moonX, 62, 27, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(214,178,110,0.5)';
+    ctx.beginPath(); ctx.arc(moonX - 9, 54, 5, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(moonX + 10, 72, 4, 0, 6.29); ctx.fill();
+  } else {
+    // Dawn (bamboo) / dusk (causeway): a low sun sitting on the horizon.
+    const dusk = theme.celestial === 'dusk';
+    const sunX = dusk ? W * 0.68 - (skyOffset % 60) : W * 0.715 - (skyOffset % 60);
+    const sunY = dusk ? horizon - 26 : horizon - 38;
+    const sunR = dusk ? 46 : 34;
+    const halo = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, sunR * 4.2);
+    halo.addColorStop(0, dusk ? 'rgba(255,140,70,0.65)' : 'rgba(255,205,130,0.60)');
+    halo.addColorStop(1, 'rgba(255,160,80,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(sunX - sunR * 4.2, sunY - sunR * 4.2, sunR * 8.4, sunR * 8.4);
+    ctx.fillStyle = dusk ? '#ff9a52' : '#ffd9a0';
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, 6.29); ctx.fill();
+    ctx.fillStyle = dusk ? '#ffb37a' : '#ffe9bd';
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 0.72, 0, 6.29); ctx.fill();
   }
 
-  // Lagoon water below the horizon; road + shore polygons paint over centre.
-  const water = ctx.createLinearGradient(0, horizon, 0, H);
-  water.addColorStop(0, PALETTE.waterLight);
-  water.addColorStop(0.25, PALETTE.water);
-  water.addColorStop(1, '#082f42');
-  ctx.fillStyle = water;
-  ctx.fillRect(0, horizon, W, H - horizon);
-  // Moon/lantern reflections shimmering on the water.
-  ctx.fillStyle = 'rgba(255,210,138,0.20)';
-  for (let i = 0; i < 26; i++) {
-    const ry = horizon + 8 + i * 9;
-    const rw = 26 + i * 7 + Math.sin(time * 2 + i) * 10;
-    ctx.fillRect(moonX - rw / 2 + Math.sin(time * 1.4 + i * 2.1) * 7, ry, rw, 2.4);
+  // Distant skyline silhouette per track, parallaxed.
+  if (theme.horizon === 'bamboo') {
+    // Bamboo grove skyline: tall stalk silhouettes with leaf sprays.
+    for (let i = 0; i < 64; i++) {
+      const bx = ((i * 83 + Math.floor(skyOffset * 0.5)) % (W + 60) + W + 60) % (W + 60) - 30;
+      const bh = 70 + ((i * 53) % 90);
+      ctx.strokeStyle = 'rgba(10,44,32,0.92)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(bx, horizon); ctx.lineTo(bx + ((i % 5) - 2) * 3, horizon - bh); ctx.stroke();
+      ctx.lineWidth = 2.4;
+      for (let j = 0; j < 4; j++) {
+        const dir = (i + j) % 2 ? 1 : -1;
+        const ly = horizon - bh + j * 13;
+        ctx.beginPath(); ctx.moveTo(bx, ly);
+        ctx.quadraticCurveTo(bx + dir * 22, ly - 9, bx + dir * 36, ly + 5); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(10,44,32,0.92)';
+    ctx.fillRect(0, horizon - 6, W, 8);
+  } else if (theme.horizon === 'islands') {
+    // Low island humps on open water, a few lit windows.
+    ctx.fillStyle = 'rgba(24,20,54,0.94)';
+    ctx.beginPath();
+    ctx.moveTo(0, horizon);
+    for (let x = 0; x <= W; x += 40) {
+      const peak = 8 + 20 * Math.abs(Math.sin((x + skyOffset * 1.6) * 0.008));
+      ctx.quadraticCurveTo(x + 20, horizon - peak * 1.7, x + 40, horizon);
+    }
+    ctx.lineTo(W, horizon);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,184,77,0.9)';
+    for (let i = 0; i < 22; i++) {
+      const wx = ((i * 211 + Math.floor(skyOffset * 0.4)) % W + W) % W;
+      ctx.fillRect(wx, horizon - 8 - ((i * 29) % 18), 3.5, 4.5);
+    }
+  } else {
+    // Stilt-house skyline with lit windows.
+    ctx.fillStyle = 'rgba(6,26,38,0.92)';
+    ctx.beginPath();
+    ctx.moveTo(0, horizon);
+    for (let x = 0; x <= W; x += 32) {
+      const px = x + ((skyOffset * 0.35) % 32);
+      const peak = 26 + 34 * Math.abs(Math.sin((x + skyOffset * 2) * 0.011));
+      ctx.lineTo(px, horizon - peak);
+      ctx.lineTo(px + 16, horizon - peak - 12);
+    }
+    ctx.lineTo(W, horizon);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,184,77,0.85)';
+    for (let i = 0; i < 46; i++) {
+      const wx = ((i * 173 + Math.floor(skyOffset * 0.35)) % W + W) % W;
+      const wy = horizon - 12 - ((i * 47) % 46);
+      ctx.fillRect(wx, wy, 4, 5);
+    }
   }
-  ctx.fillStyle = 'rgba(127,227,192,0.13)';
-  for (let i = 0; i < 20; i++) {
-    const ry = horizon + 14 + i * 12;
-    ctx.fillRect(((i * 331) % W) + Math.sin(time + i) * 12, ry, 44, 2);
+
+  // Ground / water below the horizon; road polygons paint over the centre.
+  const baseGrad = ctx.createLinearGradient(0, horizon, 0, H);
+  baseGrad.addColorStop(0, theme.base[0]);
+  baseGrad.addColorStop(1, theme.base[1]);
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, horizon, W, H - horizon);
+  if (theme.reflections) {
+    ctx.fillStyle = theme.celestial === 'dusk'
+      ? 'rgba(255,154,82,0.28)' : 'rgba(255,210,138,0.20)';
+    const reflX = theme.celestial === 'dusk' ? W * 0.68 - (skyOffset % 60) : moonX;
+    for (let i = 0; i < 26; i++) {
+      const ry = horizon + 8 + i * 9;
+      const rw = 26 + i * 7 + Math.sin(time * 2 + i) * 10;
+      ctx.fillRect(reflX - rw / 2 + Math.sin(time * 1.4 + i * 2.1) * 7, ry, rw, 2.4);
+    }
+    ctx.fillStyle = 'rgba(127,227,192,0.13)';
+    for (let i = 0; i < 20; i++) {
+      const ry = horizon + 14 + i * 12;
+      ctx.fillRect(((i * 331) % W) + Math.sin(time + i) * 12, ry, 44, 2);
+    }
+  } else {
+    // Dawn mist bands drifting over the grove floor.
+    ctx.fillStyle = 'rgba(255,233,189,0.10)';
+    for (let i = 0; i < 7; i++) {
+      const ry = horizon + 16 + i * 30;
+      ctx.fillRect(((i * 379 + time * 9) % (W + 300)) - 150, ry, 320, 7);
+    }
   }
 }
 
@@ -140,7 +204,7 @@ export function renderRoad(ctx, state) {
     if (seg.p1.camera.z <= RACE.cameraDepth || seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= maxY) {
       continue;
     }
-    drawSegment(ctx, seg);
+    drawSegment(ctx, seg, track.def.theme);
     maxY = seg.p1.screen.y;
   }
 
@@ -154,22 +218,22 @@ export function renderRoad(ctx, state) {
   }
 }
 
-function drawSegment(ctx, seg) {
+function drawSegment(ctx, seg, theme) {
   const p1 = seg.p1.screen, p2 = seg.p2.screen;
   const alt = seg.color === 0;
   // Shore / sand apron, then rumble strips, then tarmac, then lane paint.
-  ctx.fillStyle = alt ? PALETTE.shoreA : PALETTE.shoreB;
+  ctx.fillStyle = alt ? theme.ground[0] : theme.ground[1];
   ctx.fillRect(0, p2.y, W, p1.y - p2.y);
   const r1 = p1.w * 0.14, r2 = p2.w * 0.14;
   const s1 = p1.w * 0.42, s2 = p2.w * 0.42;
   polygon(ctx, p1.x - p1.w - s1, p1.y, p1.x + p1.w + s1, p1.y,
-    p2.x + p2.w + s2, p2.y, p2.x - p2.w - s2, p2.y, alt ? PALETTE.sandA : PALETTE.sandB);
+    p2.x + p2.w + s2, p2.y, p2.x - p2.w - s2, p2.y, alt ? theme.apron[0] : theme.apron[1]);
   polygon(ctx, p1.x - p1.w - r1, p1.y, p1.x - p1.w, p1.y,
     p2.x - p2.w, p2.y, p2.x - p2.w - r2, p2.y, alt ? PALETTE.rumbleA : PALETTE.rumbleB);
   polygon(ctx, p1.x + p1.w + r1, p1.y, p1.x + p1.w, p1.y,
     p2.x + p2.w, p2.y, p2.x + p2.w + r2, p2.y, alt ? PALETTE.rumbleA : PALETTE.rumbleB);
   polygon(ctx, p1.x - p1.w, p1.y, p1.x + p1.w, p1.y,
-    p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, alt ? PALETTE.roadA : PALETTE.roadB);
+    p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, alt ? theme.road[0] : theme.road[1]);
 
   if (seg.startLine) {
     // Checkered start/finish paint across the full road width.
@@ -193,7 +257,7 @@ function drawSegment(ctx, seg) {
 
   // Night fog toward the horizon.
   if (seg.fog < 0.98) {
-    ctx.fillStyle = `rgba(11,42,58,${(1 - seg.fog).toFixed(3)})`;
+    ctx.fillStyle = `rgba(${theme.fog},${(1 - seg.fog).toFixed(3)})`;
     ctx.fillRect(0, p2.y, W, p1.y - p2.y);
   }
 }
@@ -201,7 +265,7 @@ function drawSegment(ctx, seg) {
 // --- sprites -----------------------------------------------------------------
 const SPRITE_WORLD_WIDTH = {
   lantern: 620, house: 3800, palm: 2400, bamboo: 1800,
-  buoy: 1000, sign: 780, itembox: 560, arch: 5600,
+  buoy: 1000, sign: 780, itembox: 560, arch: 5600, pylon: 520, grass: 950,
 };
 
 function spriteScreen(seg, sprite) {
@@ -217,13 +281,18 @@ function drawSprite(ctx, seg, sprite, state) {
   const { x, y, w } = spriteScreen(seg, sprite);
   if (w < 2 || x < -w * 2 || x > W + w * 2) return;
   if (y > seg.clip + w * 0.4 && sprite.type !== 'arch') return;
+  // A chevron sign the camera is passing must never slash across the HUD
+  // plates (standings tower / minimap): drop oversized near-camera signs.
+  if (sprite.type === 'sign' && (w > 78 || (w > 46 && (x < 268 || x > 1012)))) return;
   switch (sprite.type) {
     case 'lantern': drawLanternPost(ctx, x, y, w, sprite.hue, state.time); break;
     case 'house': drawStiltHouse(ctx, x, y, w, sprite.seed); break;
     case 'palm': drawPalm(ctx, x, y, w, sprite.seed); break;
     case 'bamboo': drawBamboo(ctx, x, y, w, sprite.seed); break;
     case 'buoy': drawBuoy(ctx, x, y, w, state.time, sprite.seed); break;
-    case 'sign': drawSign(ctx, x, y, w); break;
+    case 'sign': drawSign(ctx, x, y, w, sprite.dir || 1); break;
+    case 'pylon': drawPylon(ctx, x, y, w); break;
+    case 'grass': drawGrass(ctx, x, y, w, sprite.seed); break;
     case 'itembox': drawItemBox(ctx, x, y, w, state.time); break;
     case 'arch': drawFinishArch(ctx, seg, state); break;
   }
@@ -351,7 +420,7 @@ function drawBuoy(ctx, x, y, w, time, seed) {
   ctx.beginPath(); ctx.arc(x, y - w * 0.52 + bob, w * 0.09, 0, 6.29); ctx.fill();
 }
 
-function drawSign(ctx, x, y, w) {
+function drawSign(ctx, x, y, w, dir = 1) {
   ctx.strokeStyle = '#2a1d12';
   ctx.lineWidth = Math.max(1, w * 0.06);
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - w * 0.95); ctx.stroke();
@@ -364,10 +433,37 @@ function drawSign(ctx, x, y, w) {
   ctx.strokeStyle = '#fff6e5';
   ctx.lineWidth = Math.max(1, w * 0.07);
   ctx.beginPath();
-  ctx.moveTo(x - w * 0.16, y - w * 1.20);
-  ctx.lineTo(x + w * 0.14, y - w * 1.07);
-  ctx.lineTo(x - w * 0.16, y - w * 0.94);
+  ctx.moveTo(x - dir * w * 0.16, y - w * 1.20);
+  ctx.lineTo(x + dir * w * 0.14, y - w * 1.07);
+  ctx.lineTo(x - dir * w * 0.16, y - w * 0.94);
   ctx.stroke();
+}
+
+function drawPylon(ctx, x, y, w) {
+  // Stone causeway pylon: capped post dropping into the water, lantern dot.
+  ctx.fillStyle = 'rgba(255,210,138,0.18)';
+  ctx.beginPath(); ctx.ellipse(x, y + w * 0.05, w * 0.5, w * 0.09, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#4c4f5e';
+  ctx.fillRect(x - w * 0.16, y - w * 1.15, w * 0.32, w * 1.2);
+  ctx.fillStyle = '#686c7c';
+  ctx.fillRect(x - w * 0.24, y - w * 1.28, w * 0.48, w * 0.16);
+  ctx.fillStyle = '#ffb84d';
+  ctx.beginPath(); ctx.ellipse(x, y - w * 1.45, w * 0.14, w * 0.19, 0, 0, 6.29); ctx.fill();
+}
+
+function drawGrass(ctx, x, y, w, seed) {
+  // Reed / grass tuft: seeded blades fanning from the water or dirt edge.
+  ctx.strokeStyle = '#3f9e6e';
+  ctx.lineWidth = Math.max(1, w * 0.035);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const lean = (i - 3) * w * 0.11 + Math.sin(seed * 30 + i) * w * 0.04;
+    const h = w * (0.55 + ((i * 29 + Math.floor(seed * 80)) % 40) / 70);
+    ctx.beginPath();
+    ctx.moveTo(x + (i - 3) * w * 0.06, y);
+    ctx.quadraticCurveTo(x + lean * 0.5, y - h * 0.6, x + lean, y - h);
+    ctx.stroke();
+  }
 }
 
 function drawItemBox(ctx, x, y, w, time) {
@@ -430,7 +526,7 @@ function drawFinishArch(ctx, seg, state) {
   const beamH = Math.max(6, roadHalf * 0.34);
   const beamX1 = cx - roadHalf - postW * 1.2;
   const beamX2 = cx + roadHalf + postW * 1.2;
-  ctx.fillStyle = '#123a4a';
+  ctx.fillStyle = state.track.def.theme.arch;
   ctx.fillRect(beamX1, topY, beamX2 - beamX1, beamH);
   const cells = 16;
   const cellW = (beamX2 - beamX1) / cells;
@@ -641,7 +737,7 @@ export function drawKart(ctx, x, y, w, kart, opts = {}) {
     ctx.strokeStyle = 'rgba(142,203,255,0.85)';
     ctx.fillStyle = 'rgba(142,203,255,0.16)';
     ctx.lineWidth = Math.max(1.5, w * 0.02);
-    ctx.beginPath(); ctx.ellipse(0, -h * 0.62, w * 0.62, h * 0.95, 0, 0, 6.29);
+    ctx.beginPath(); ctx.ellipse(0, -h * 0.62, w * 0.56, h * 0.92, 0, 0, 6.29);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.beginPath(); ctx.ellipse(-w * 0.30, -h * 1.18, w * 0.10, h * 0.16, -0.5, 0, 6.29); ctx.fill();
@@ -649,7 +745,7 @@ export function drawKart(ctx, x, y, w, kart, opts = {}) {
   ctx.restore();
 
   // Name plate above rival karts so the grid reads as 8 named racers.
-  if (opts.namePlate && w > 44) {
+  if (opts.namePlate && w > 40) {
     ctx.font = `800 ${Math.max(10, Math.round(w * 0.11))}px system-ui, sans-serif`;
     const tw = ctx.measureText(kart.name).width + 14;
     const ny = y - h * 1.62;
@@ -670,17 +766,17 @@ function drawRivalKart(ctx, seg, kart, state) {
     scale * kart.offset * RACE.roadWidth * (W / 2) +
     (seg.p2.screen.x - seg.p1.screen.x) * percent;
   const destY = seg.p1.screen.y + (seg.p2.screen.y - seg.p1.screen.y) * percent;
-  const destW = (410 * scale * W) / 2;
+  const destW = (500 * scale * W) / 2;
   if (destW < 4 || destX < -destW || destX > W + destW) return;
   if (destY > seg.clip + destW * 0.3) return;
   drawKart(ctx, destX, destY, destW, kart, {
-    namePlate: destW > 52,
+    namePlate: destW > 44,
     flicker: Math.sin(state.time * 31 + kart.racerIndex),
   });
 }
 
-export function drawFireflies(ctx, time) {
-  for (let i = 0; i < 34; i++) {
+export function drawFireflies(ctx, time, count = 34) {
+  for (let i = 0; i < count; i++) {
     const fx = ((i * 271 + Math.sin(time * 0.4 + i * 2.3) * 46) % W + W) % W;
     const fy = 150 + ((i * 67) % 250) + Math.sin(time * 0.9 + i * 1.7) * 14;
     const a = 0.25 + 0.55 * Math.abs(Math.sin(time * 1.6 + i * 2.9));

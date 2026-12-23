@@ -51,6 +51,7 @@ export const RACE = {
   driftBoostKmh1: 12,
   driftBoostKmh2: 22,
   itemBoxEvery: 110,        // segments between item-box rows
+  slipstreamKmh: 8,         // tow bonus behind a rival (printed on HUD)
   countdownSeconds: 3.6,
 };
 
@@ -67,6 +68,10 @@ export const RACERS = [
   { name: 'Reno',   title: 'Night Fisher',   color: '#9be15d', suit: '#2f4d14', speed: 9, accel: 6, grip: 6, weight: 8 },
 ];
 
+// Cup points per finishing place (P1..P8), awarded after every cup race and
+// accumulated across the 3 tracks; printed in the results table.
+export const CUP_POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
+
 // 3 tracks. `sections` are [enter, hold, leave, curve, hill] segment counts
 // consumed by track.js; lengthKm / curves / difficulty are printed on the
 // select screen and computed from the same section data at build time.
@@ -74,10 +79,17 @@ export const TRACKS = [
   {
     id: 'lagoon',
     name: 'Lantern Lagoon',
-    tagline: 'Festival loop past the stilt houses',
+    tagline: 'Night festival loop past the stilt houses',
     difficulty: 'EASY',
     scenery: 'houses',
     sky: ['#081c2e', '#0e3a4a', '#7a4a2b'],
+    // Night festival identity: teal lagoon, sand apron, moon, stilt houses.
+    theme: {
+      ground: ['#175263', '#14495a'], apron: ['#c9a86a', '#bd9c5e'],
+      road: ['#4a4f5e', '#454a59'], fog: '11,42,58', horizon: 'houses',
+      celestial: 'moon', starAlpha: 1, base: ['#1b6a84', '#082f42'],
+      arch: '#123a4a', fireflies: 34, reflections: true,
+    },
     sections: [
       [25, 25, 25, 0, 0], [30, 30, 30, 2, 12], [25, 25, 25, 0, -8],
       [35, 35, 35, -3, 18], [25, 25, 25, 1, 0], [30, 30, 30, 4, -14],
@@ -88,10 +100,17 @@ export const TRACKS = [
   {
     id: 'bamboo',
     name: 'Bamboo Switchbacks',
-    tagline: 'Tight S-bends through the grove',
+    tagline: 'Dawn S-bends through the bamboo grove',
     difficulty: 'MEDIUM',
     scenery: 'bamboo',
-    sky: ['#071f24', '#0c3a34', '#5e4a24'],
+    sky: ['#14424a', '#35755e', '#f0b269'],
+    // Dawn in the grove: green ground, dirt apron, low sun, bamboo skyline.
+    theme: {
+      ground: ['#1e5c3a', '#185033'], apron: ['#8a6b42', '#7a5e38'],
+      road: ['#55504e', '#4c4846'], fog: '43,92,72', horizon: 'bamboo',
+      celestial: 'dawn', starAlpha: 0.25, base: ['#256b45', '#123d27'],
+      arch: '#1d4a34', fireflies: 14, reflections: false,
+    },
     sections: [
       [20, 20, 20, 0, 6], [25, 25, 25, 5, 14], [20, 20, 20, -5, -10],
       [25, 25, 25, 4, 20], [20, 20, 20, -6, 0], [25, 25, 25, 3, -16],
@@ -103,10 +122,17 @@ export const TRACKS = [
   {
     id: 'causeway',
     name: 'Firefly Causeway',
-    tagline: 'Long straights over open water',
+    tagline: 'Dusk causeway over open water, fireflies out',
     difficulty: 'HARD',
     scenery: 'water',
-    sky: ['#0a1830', '#123a5e', '#6e3f33'],
+    sky: ['#191c46', '#5e2a5e', '#e06a3b'],
+    // Dusk over open water: purple sky, stone causeway, buoys, fireflies.
+    theme: {
+      ground: ['#173a63', '#122f52'], apron: ['#707482', '#606472'],
+      road: ['#3f4457', '#383d4f'], fog: '74,48,86', horizon: 'islands',
+      celestial: 'dusk', starAlpha: 0.7, base: ['#2a3a6e', '#101c3e'],
+      arch: '#3a2350', fireflies: 64, reflections: true,
+    },
     sections: [
       [40, 40, 40, 0, 0], [30, 30, 30, 3, 24], [40, 40, 40, -2, -20],
       [25, 25, 25, 6, 10], [40, 40, 40, 0, 28], [30, 30, 30, -5, -24],
@@ -130,7 +156,7 @@ export const ITEMS = {
   },
   magnet: {
     id: 'magnet', name: 'FIREFLY MAGNET', icon: '✨', color: '#ffe066',
-    blurb: 'Steals speed from kart ahead', stealKmh: 18, seconds: 2,
+    blurb: 'Pull +18 km/h from kart ahead', stealKmh: 18, seconds: 2,
   },
 };
 export const ITEM_IDS = Object.keys(ITEMS);

@@ -4,7 +4,7 @@
 // the tarmac). Position and gaps are always derived from distance, so the
 // standings tower, minimap and results table can never disagree.
 
-import { ITEMS, ITEM_IDS, RACE, RACERS } from './config.js';
+import { CUP_POINTS, ITEMS, ITEM_IDS, RACE, RACERS } from './config.js';
 import { mulberry32 } from './track.js';
 
 export function makeKart(racerIndex, isPlayer, gridSlot) {
@@ -62,6 +62,19 @@ export function standings(karts) {
     gapSeconds: i === 0 ? 0
       : (leader.distance - kart.distance) / Math.max(4000, kart.speed || 8000),
   }));
+}
+
+// Award cup points for one finished race. `orderedRacerIndices` is P1..P8;
+// returns the points each racer earned this race and adds them into the
+// running cup totals map (racerIndex -> total) in place.
+export function awardCupPoints(cupTotals, orderedRacerIndices) {
+  const earned = {};
+  orderedRacerIndices.forEach((racerIndex, i) => {
+    const pts = CUP_POINTS[i] || 0;
+    earned[racerIndex] = pts;
+    cupTotals[racerIndex] = (cupTotals[racerIndex] || 0) + pts;
+  });
+  return earned;
 }
 
 export function playerPosition(karts) {
@@ -142,12 +155,12 @@ export function useItem(kart, allKarts, events) {
     if (ahead && ahead.distance - kart.distance < 14000) {
       if (ahead.shieldTimer > 0) {
         ahead.shieldTimer = 0;
-        label += ` — ${ahead.name}'s shield popped`;
+        label += ` — SHIELD BLOCKED by ${ahead.name}`;
       } else {
         ahead.slowTimer = item.seconds;
         kart.boostTimer = item.seconds;
         kart.boostKmh = item.stealKmh;
-        label += ` — stole ${item.stealKmh} km/h from ${ahead.name}`;
+        label += ` — MAGNET PULL +${item.stealKmh} km/h from ${ahead.name}`;
       }
     } else {
       kart.boostTimer = 1.2;
@@ -160,9 +173,11 @@ export function useItem(kart, allKarts, events) {
 }
 
 // Kart-to-kart bumps: overlapping karts exchange speed by weight; a bubble
-// shield eats the slowdown. Returns true if the player was bumped.
+// shield eats the slowdown. Reports whether the player was bumped and
+// whether their bubble shield blocked it (both labelled on the HUD).
 export function resolveBumps(karts) {
   let playerBumped = false;
+  let playerShieldBlocked = false;
   for (let i = 0; i < karts.length; i++) {
     for (let j = i + 1; j < karts.length; j++) {
       const a = karts[i], b = karts[j];
@@ -173,15 +188,17 @@ export function resolveBumps(karts) {
         a.offset += push * (b.weight / (a.weight + b.weight)) * 2;
         b.offset -= push * (a.weight / (a.weight + b.weight)) * 2;
         for (const kart of [a, b]) {
-          if (kart.shieldTimer > 0) kart.shieldTimer = 0;
-          else kart.speed *= 0.82;
+          if (kart.shieldTimer > 0) {
+            kart.shieldTimer = 0;
+            if (kart.isPlayer) playerShieldBlocked = true;
+          } else kart.speed *= 0.82;
           kart.bumpCooldown = 0.7;
           if (kart.isPlayer) playerBumped = true;
         }
       }
     }
   }
-  return playerBumped;
+  return { bumped: playerBumped, shieldBlocked: playerShieldBlocked };
 }
 
 export function tickCooldowns(karts, dt) {

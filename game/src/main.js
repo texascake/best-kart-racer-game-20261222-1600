@@ -6,8 +6,8 @@
 import { ITEMS, RACE, RACERS, TRACKS, kmh } from './config.js';
 import { buildTrack, mulberry32 } from './track.js';
 import {
-  grantRandomItem, lapOf, makeKart, playerPosition, resolveBumps,
-  tickCooldowns, updateRival, useItem,
+  awardCupPoints, grantRandomItem, lapOf, makeKart, playerPosition,
+  resolveBumps, standings, tickCooldowns, updateRival, useItem,
 } from './racers.js';
 import { drawBackground, drawFireflies, drawKart, renderRoad } from './render.js';
 import { drawBanner, drawCountdown, drawHud, drawPause, drawResults, drawSelect } from './hud.js';
@@ -49,6 +49,9 @@ const state = {
   rand: mulberry32(seed * 7919 + 13),
   trackCards: [], racerCards: [], startButton: null,
   againButton: null, selectButton: null,
+  // 3-track cup: points accumulate across races (config CUP_POINTS).
+  cupRound: 1, cupPoints: {}, cupRacePoints: {}, cupAwarded: false,
+  currentTrackIndex: 0,
 };
 
 function player() { return state.karts.find((k) => k.isPlayer); }
@@ -60,12 +63,15 @@ function pushEvent(text, color) {
   if (state.events.length > 6) state.events.shift();
 }
 
-function showBanner(main, sub, seconds = 2.6, color) {
-  state.banner = { main, sub, until: state.time + seconds, color };
+function showBanner(main, sub, seconds = 2.6, color, y) {
+  state.banner = { main, sub, until: state.time + seconds, color, y };
 }
 
 // --- race setup ------------------------------------------------------------------
 function setupRace(trackIndex, racerIndex) {
+  state.currentTrackIndex = trackIndex;
+  state.cupAwarded = false;
+  state.cupRacePoints = {};
   state.track = buildTrack(trackIndex, seed);
   const slots = state.track.gridSlots;
   // Player starts at the back of the grid (P8) and earns every place.
@@ -101,6 +107,23 @@ function setupRace(trackIndex, racerIndex) {
 
 function startSelectedRace() {
   audio.ensure();
+  // Starting from the select screen begins a fresh 3-track cup.
+  state.cupRound = 1;
+  state.cupPoints = {};
+  setupRace(state.selectedTrack, state.selectedRacer);
+}
+
+// Results-screen R / button: advance the cup to the next track, or start a
+// fresh cup (same track) after race 3. Points carry over between cup races.
+function nextCupRace() {
+  audio.ensure();
+  if (state.cupRound < 3) {
+    state.cupRound += 1;
+    state.selectedTrack = (state.currentTrackIndex + 1) % TRACKS.length;
+  } else {
+    state.cupRound = 1;
+    state.cupPoints = {};
+  }
   setupRace(state.selectedTrack, state.selectedRacer);
 }
 
@@ -138,20 +161,21 @@ function updatePlayer(dt) {
   kart.offset -= dx * startPercent * seg.curve * RACE.centrifugal * (kart.drifting ? 0.55 : 1);
   kart.offset = track.clampOffset(kart.offset);
 
-  // Slipstream: tuck in behind a rival for a labelled +6 km/h tow.
+  // Slipstream: tuck in behind a rival for a labelled +8 km/h tow.
   kart.slipstream = state.karts.some((other) =>
     other !== kart &&
     other.distance > kart.distance &&
     other.distance - kart.distance < 2600 &&
     Math.abs(other.offset - kart.offset) < 0.35);
-  if (kart.slipstream && kart.speed > RACE.maxSpeed * 0.5) kart.speed += 1500 * dt;
+  if (kart.slipstream && kart.speed > RACE.maxSpeed * 0.5) kart.speed += 2000 * dt;
 
   // Longitudinal: throttle / brake / coast / off-road drag / boost ceiling.
   const boostCeiling = kart.boostTimer > 0 ? kart.boostKmh * 90 : 0;
   if (kart.boostTimer > 0) kart.boostTimer -= dt;
   if (kart.shieldTimer > 0) kart.shieldTimer -= dt;
   if (kart.slowTimer > 0) kart.slowTimer -= dt;
-  let top = kart.topSpeed + boostCeiling + (kart.slipstream ? 600 : 0);
+  // +8 km/h of tow, converted at the same rate the HUD prints speed.
+  let top = kart.topSpeed + boostCeiling + (kart.slipstream ? RACE.slipstreamKmh * 102 : 0);
   if (kart.slowTimer > 0) top *= 0.55;
 
   if (input.throttle) kart.speed += kart.accelRate * dt;
@@ -166,11 +190,13 @@ function updatePlayer(dt) {
 
   // Lantern-post collisions at the road edge.
   if (Math.abs(kart.offset) > 1.38 && seg.index % 6 === 0 && kart.bumpCooldown <= 0) {
-    if (kart.shieldTimer > 0) kart.shieldTimer = 0;
+    const shieldAteIt = kart.shieldTimer > 0;
+    if (shieldAteIt) kart.shieldTimer = 0;
     else kart.speed *= 0.55;
     kart.offset = Math.sign(kart.offset) * 1.3;
     kart.bumpCooldown = 0.8;
-    pushEvent('CLIPPED A LANTERN POST!', '#ff6b5e');
+    pushEvent(shieldAteIt ? 'SHIELD BLOCKED! Bubble ate the post' : 'CLIPPED A LANTERN POST!',
+      shieldAteIt ? '#8ecbff' : '#ff6b5e');
     audio.bump();
   }
 
@@ -222,7 +248,7 @@ function checkLapsAndFinish(dt) {
       kart.currentLap = lap;
       if (kart.isPlayer && !kart.finished) {
         if (lap === RACE.laps) {
-          showBanner('🏁 FINAL LAP!', `P${playerPosition(state.karts)} — hold it to the arch`, 2.8, '#ffd28a');
+          showBanner(`🏁 FINAL LAP!  P${playerPosition(state.karts)} — hold it to the arch`, null, 2.8, '#ffd28a', 188);
           audio.lap(true);
         } else if (lap < RACE.laps) {
           showBanner(`LAP ${lap}/${RACE.laps}`, `Last lap ${lapTime.toFixed(1)}s`, 2.0, '#7fe3c0');
@@ -234,6 +260,11 @@ function checkLapsAndFinish(dt) {
       kart.finished = true;
       kart.finishTime = state.raceTime;
       if (kart.isPlayer) {
+        if (!state.cupAwarded) {
+          state.cupAwarded = true;
+          const order = standings(state.karts).map((r) => r.kart.racerIndex);
+          state.cupRacePoints = awardCupPoints(state.cupPoints, order);
+        }
         const pos = playerPosition(state.karts);
         showBanner(pos === 1 ? '🏆 FINISH — P1!' : `FINISH — P${pos}`,
           pos === 1 ? 'First across the arch!' : 'The arch decides it', 2.4, pos === 1 ? '#ffd28a' : '#fff6e5');
@@ -293,7 +324,7 @@ function updateCountdown(dt) {
 function updateRace(dt) {
   if (input.wasPressed('p', 'escape')) state.paused = !state.paused;
   if (state.paused) {
-    if (input.wasPressed('r')) startSelectedRace();
+    if (input.wasPressed('r')) setupRace(state.currentTrackIndex, state.selectedRacer);
     if (input.wasPressed('q')) { state.phase = 'select'; state.paused = false; }
     return;
   }
@@ -304,21 +335,25 @@ function updateRace(dt) {
     if (!kart.isPlayer) updateRival(kart, dt, state.track, hero, state.raceTime);
   }
   tickCooldowns(state.karts, dt);
-  if (resolveBumps(state.karts)) {
+  const bumpResult = resolveBumps(state.karts);
+  if (bumpResult.shieldBlocked) {
+    pushEvent('SHIELD BLOCKED! Bubble ate the bump', '#8ecbff');
+    audio.bump();
+  } else if (bumpResult.bumped) {
     pushEvent('BUMP! Watch the pack', '#ff6b5e');
     audio.bump();
   }
   checkItemPickups();
   checkLapsAndFinish(dt);
-  if (input.wasPressed('r') && hero.finished) startSelectedRace();
+  if (input.wasPressed('r') && hero.finished) nextCupRace();
 }
 
 function updateResults() {
   for (const click of input.takeClicks()) {
-    if (hitBox(click, state.againButton)) startSelectedRace();
+    if (hitBox(click, state.againButton)) nextCupRace();
     if (hitBox(click, state.selectButton)) state.phase = 'select';
   }
-  if (input.wasPressed('r', 'enter')) startSelectedRace();
+  if (input.wasPressed('r', 'enter')) nextCupRace();
   if (input.wasPressed('q', 'escape')) state.phase = 'select';
 }
 
@@ -342,7 +377,7 @@ function render() {
       playerSegment: track.segmentAt(pos + RACE.cameraHeight * RACE.cameraDepth),
       time: state.time,
     });
-    drawFireflies(ctx, state.time);
+    drawFireflies(ctx, state.time, track.def.theme.fireflies);
     drawSelect(ctx, state);
     if (state.showGuide) drawGuide(ctx, state);
     return;
@@ -351,14 +386,14 @@ function render() {
   assignKartsToSegments();
   const hero = player();
   const playerZ = RACE.cameraHeight * RACE.cameraDepth;
-  const pullBack = state.phase === 'countdown' ? 1750 : 0;
+  const pullBack = state.phase === 'countdown' ? 1100 : 0;
   const cameraPos = ((hero.distance - playerZ - pullBack) % state.track.trackLength +
     state.track.trackLength) % state.track.trackLength;
   renderRoad(ctx, {
     track: state.track, position: cameraPos, playerOffset: hero.offset,
     playerSegment: state.track.segmentAt(hero.distance), time: state.time,
   });
-  drawFireflies(ctx, state.time);
+  drawFireflies(ctx, state.time, state.track.def.theme.fireflies);
 
   // Player kart, chase view, with speed bounce.
   const bounce = state.phase === 'race'
@@ -370,7 +405,7 @@ function render() {
   drawHud(ctx, state);
   if (state.phase === 'countdown') drawCountdown(ctx, state);
   if (state.banner && state.time < state.banner.until && state.phase !== 'results') {
-    drawBanner(ctx, state.banner.main, state.banner.sub, state.banner.color);
+    drawBanner(ctx, state.banner.main, state.banner.sub, state.banner.color, state.banner.y);
   }
   if (state.paused) drawPause(ctx);
   if (state.showGuide) drawGuide(ctx, state);
@@ -379,7 +414,18 @@ function render() {
 
 // --- deterministic screenshot states ---------------------------------------------------------
 function seedShot(name) {
-  setupRace(0, 0); // Lantern Lagoon, Mira
+  // Each screenshot is a different cup race on a different track, so the
+  // 3-track depth is shown, not just printed: grid = Bamboo dawn (cup 1/3),
+  // race = Firefly Causeway dusk bend (cup 2/3), final + results = Lantern
+  // Lagoon night (cup 3/3). ?track=<id> overrides for inspection.
+  const defaults = { grid: 1, race: 2, final: 0, results: 0 };
+  const trackParam = params.get('track');
+  const byId = TRACKS.findIndex((t) => t.id === trackParam);
+  const trackIndex = byId >= 0 ? byId : (defaults[name] ?? 0);
+  state.selectedTrack = trackIndex;
+  state.cupRound = { grid: 1, race: 2, final: 3, results: 3 }[name] ?? 1;
+  state.cupPoints = {};
+  setupRace(trackIndex, 0); // Mira
   const track = state.track;
   const hero = player();
   const rivals = state.karts.filter((k) => !k.isPlayer);
@@ -393,29 +439,31 @@ function seedShot(name) {
   }
 
   if (name === 'race') {
-    // Mid-race, lap 2, P3, drift boost firing, item row ahead, pack alongside.
-    const row = track.itemRows[3];
+    // Cup race 2/3, Firefly Causeway HARD at dusk, lap 2, P3 on a real bend
+    // (item row 20 sits in a curve-4 section), drift tier 2 firing,
+    // slipstream tow behind P2, chili in the slot, item row ahead.
+    const row = track.itemRows[20] ?? track.itemRows[3];
     hero.distance = track.trackLength + (row - 15) * RACE.segmentLength;
     hero.offset = 0.22;
-    hero.speed = RACE.maxSpeed * 1.0;
+    hero.speed = RACE.maxSpeed * 1.09; // drift tier-2 boost already firing
     hero.steerVisual = 0.85;
     hero.drifting = true;
     hero.driftCharge = 0.92;
     hero.boostTimer = 1.4;
     hero.boostKmh = RACE.driftBoostKmh2;
+    hero.slipstream = true;
     hero.item = 'chili';
     hero.currentLap = 2;
-    hero.lapTimes = [48.2];
-    hero.lapStartTime = 48.2;
+    hero.lapTimes = [58.4]; // causeway pace: ~58 s laps (AI sim ~57 s)
+    hero.lapStartTime = 58.4;
     hero.topKmhSeen = 132;
     hero.itemsUsed = 2;
-    state.raceTime = 96.4;
-    // Varied, distance-derived gaps: a close fight for P1-P3, then the
-    // pack strings out behind (standings show +0.2s .. +1.6s, not +0.1s
-    // steps) while two rivals + the item row stay in frame ahead.
+    state.raceTime = 96.6;
+    // Varied, distance-derived gaps: P1-P3 covered by 0.3 s, then the pack
+    // strings out. P2 sits inside slipstream range on the hero's line.
     const placements = [
-      [3600, -0.48], [1500, 0.52], [-700, -0.68], [-2400, 0.82],
-      [-6800, -0.3], [-11800, 0.35], [-16500, -0.55],
+      [3600, -0.52], [1500, 0.38], [-900, -0.72], [-3200, 0.82],
+      [-8200, -0.3], [-13900, 0.35], [-19800, -0.55],
     ];
     rivals.forEach((kart, i) => {
       kart.distance = hero.distance + placements[i][0];
@@ -425,21 +473,25 @@ function seedShot(name) {
       kart.steerVisual = i % 2 ? -0.4 : 0.4;
       kart.drifting = i === 2;
     });
-    rivals[2].shieldTimer = 6;
-    pushEvent('DRIFT BOOST +22 km/h (TIER 2)', '#7fe3c0');
-    pushEvent('PICKED UP: CHILI BOOST — SPACE to use', '#ff5347');
+    rivals[1].shieldTimer = 6; // P2's bubble dome visible ahead
+    pushEvent(`SLIPSTREAM +${RACE.slipstreamKmh} km/h — tucked behind ${rivals[1].name}`, '#7fe3c0');
+    pushEvent('DRIFT TIER 2 +22 km/h', '#7fe3c0');
+    pushEvent('PICKED UP: CHILI BOOST +30 km/h — SPACE', '#ff5347');
     state.events.forEach((e, i) => { e.at = state.time - 0.4 - i * 0.01; });
     state.phase = 'race';
     return;
   }
 
   if (name === 'final') {
-    // Final lap, P1, finish arch ahead, chili in the slot.
-    hero.distance = 2 * track.trackLength + (track.segments.length - 12) * RACE.segmentLength;
-    hero.offset = -0.08;
-    hero.speed = RACE.maxSpeed * 0.90;
+    // Cup race 3/3, Lantern Lagoon night, final lap P2 chasing the leader
+    // under the FINISH arch (+0.3 s, rival visible), bubble shield up after
+    // it blocked a magnet, chili held for the run to the line.
+    hero.distance = 2 * track.trackLength + (track.segments.length - 18) * RACE.segmentLength;
+    hero.offset = 0.18;
+    hero.speed = RACE.maxSpeed * 0.92;
     hero.steerVisual = -0.25;
     hero.driftCharge = 0.52;
+    hero.shieldTimer = 8;
     hero.item = 'chili';
     hero.currentLap = 3;
     hero.lapTimes = [49.1, 47.8];
@@ -447,16 +499,18 @@ function seedShot(name) {
     hero.topKmhSeen = 138;
     hero.itemsUsed = 3;
     state.raceTime = 141.6;
-    const gaps = [-3400, -6600, -10100, -14400, -18500, -23200, -28400];
+    const gaps = [3400, -3600, -7800, -12600, -17800, -23800, -30200];
     rivals.forEach((kart, i) => {
       kart.distance = hero.distance + gaps[i];
-      kart.offset = [-0.5, 0.45, -0.25, 0.6, -0.65, 0.2, -0.4][i];
-      kart.speed = RACE.maxSpeed * 0.87;
+      kart.offset = [-0.46, 0.55, -0.25, 0.6, -0.65, 0.2, -0.4][i];
+      kart.speed = RACE.maxSpeed * 0.89;
       kart.currentLap = 3;
       kart.lapTimes = [49.8 + i * 0.6, 48.9 + i * 0.5];
     });
-    showBanner('🏁 FINAL LAP!', 'P1 — the arch is yours to cross first', 99, '#ffd28a');
-    pushEvent('Mira: BUBBLE SHIELD — shield up', '#8ecbff');
+    // Slim banner below the arch beam: FINISH lettering stays clear.
+    showBanner('🏁 FINAL LAP!  P2 — 0.3s to P1', null, 99, '#ffd28a', 188);
+    pushEvent(`SHIELD BLOCKED! Bubble ate ${rivals[2].name}'s magnet`, '#8ecbff');
+    pushEvent('DRIFT TIER 1 READY +12 km/h — release!', '#7fe3c0');
     state.events.forEach((e) => { e.at = state.time - 0.5; });
     state.phase = 'race';
     return;
@@ -468,7 +522,7 @@ function seedShot(name) {
     hero.speed = RACE.maxSpeed * 0.55;
     hero.finished = true;
     hero.finishTime = 146.2;
-    hero.lapTimes = [49.1, 47.8, 49.3];
+    hero.lapTimes = [49.1, 47.8, 49.3]; // sums to the 2:26.2 total
     hero.itemsUsed = 4;
     hero.topKmhSeen = 141;
     hero.currentLap = 3;
@@ -485,6 +539,14 @@ function seedShot(name) {
       kart.topKmhSeen = [138, 136, 140, 133, 131, 129, 127][i];
       kart.currentLap = 3;
     });
+    // Cup arithmetic: prior points from cup races 1-2 (each a valid two-race
+    // combination of 15-12-10-8-6-4-2-1, summing to 2 x 58 = 116), then this
+    // race's points awarded by the real awardCupPoints() in finishing order.
+    const order = standings(state.karts).map((r) => r.kart.racerIndex);
+    const priorByPlace = [25, 24, 18, 16, 12, 10, 6, 5];
+    order.forEach((racerIndex, i) => { state.cupPoints[racerIndex] = priorByPlace[i]; });
+    state.cupRacePoints = awardCupPoints(state.cupPoints, order);
+    state.cupAwarded = true;
     state.phase = 'results';
   }
 }

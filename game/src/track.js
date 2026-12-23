@@ -97,15 +97,35 @@ export function buildTrack(trackIndex, seed = 7) {
       if (n % 17 === 9) seg.sprites.push({ type: 'house', offset: 3.6 + rand() * 1.8, seed: rand() });
       if (roll < 0.10) seg.sprites.push({ type: 'palm', offset: (rand() < 0.5 ? -1 : 1) * (2.3 + rand()), seed: rand() });
     } else if (def.scenery === 'bamboo') {
-      if (n % 3 === 0) seg.sprites.push({ type: 'bamboo', offset: -(2.1 + rand() * 2.2), seed: rand() });
-      if (n % 3 === 1) seg.sprites.push({ type: 'bamboo', offset: 2.1 + rand() * 2.2, seed: rand() });
-      if (n % 19 === 7) seg.sprites.push({ type: 'house', offset: (rand() < 0.5 ? -1 : 1) * 4.2, seed: rand() });
+      // Dense grove walls on both sides + grass tufts at the dirt edge.
+      if (n % 2 === 0) seg.sprites.push({ type: 'bamboo', offset: -(2.0 + rand() * 2.4), seed: rand() });
+      if (n % 2 === 1) seg.sprites.push({ type: 'bamboo', offset: 2.0 + rand() * 2.4, seed: rand() });
+      if (n % 4 === 2) seg.sprites.push({ type: 'grass', offset: (rand() < 0.5 ? -1 : 1) * (1.7 + rand() * 0.7), seed: rand() });
+      if (n % 23 === 7) seg.sprites.push({ type: 'house', offset: (rand() < 0.5 ? -1 : 1) * 4.4, seed: rand() });
     } else {
-      if (n % 9 === 3) seg.sprites.push({ type: 'buoy', offset: -(2.6 + rand() * 2), seed: rand() });
-      if (n % 11 === 6) seg.sprites.push({ type: 'buoy', offset: 2.6 + rand() * 2, seed: rand() });
-      if (n % 23 === 12) seg.sprites.push({ type: 'house', offset: (rand() < 0.5 ? -1 : 1) * 4.6, seed: rand() });
+      // Causeway over open water: stone pylons at the edges, buoys beyond.
+      if (n % 8 === 0) {
+        seg.sprites.push({ type: 'pylon', offset: -1.78, seed: rand() });
+        seg.sprites.push({ type: 'pylon', offset: 1.78, seed: rand() });
+      }
+      if (n % 7 === 3) seg.sprites.push({ type: 'buoy', offset: -(2.7 + rand() * 2.2), seed: rand() });
+      if (n % 7 === 6) seg.sprites.push({ type: 'buoy', offset: 2.7 + rand() * 2.2, seed: rand() });
+      if (n % 5 === 2) seg.sprites.push({ type: 'grass', offset: (rand() < 0.5 ? -1 : 1) * (2.2 + rand()), seed: rand() });
+      if (n % 29 === 12) seg.sprites.push({ type: 'house', offset: (rand() < 0.5 ? -1 : 1) * 4.8, seed: rand() });
     }
-    if (roll > 0.93) seg.sprites.push({ type: 'sign', offset: (rand() < 0.5 ? -1 : 1) * 1.9, seed: rand() });
+    // Chevron warning signs only where the road really bends ahead, pointing
+    // the way the curve actually goes (never decoration on a straight).
+    if (roll > 0.90) {
+      let curveAhead = 0;
+      for (let k = 6; k < 30; k++) curveAhead += segments[(n + k) % segments.length].curve;
+      curveAhead /= 24;
+      if (Math.abs(curveAhead) > 1.1) {
+        seg.sprites.push({
+          type: 'sign', offset: (curveAhead > 0 ? -1 : 1) * 1.9,
+          seed: rand(), dir: Math.sign(curveAhead),
+        });
+      }
+    }
   }
 
   // --- item-box rows ---------------------------------------------------------
@@ -124,7 +144,7 @@ export function buildTrack(trackIndex, seed = 7) {
   segments[2].sprites.push({ type: 'arch', offset: 0 });
   // Grid slots painted behind the line (segments just before wrap).
   const gridSlots = [];
-  const gridOffsets = [-0.58, 0.58, -0.22, 0.22, -0.58, 0.58, -0.22, 0];
+  const gridOffsets = [-0.85, 0.18, -0.18, 0.52, -0.38, 0.85, -0.62, 0];
   for (let i = 0; i < RACE.racers; i++) {
     // Wide diagonal stagger: alternating lanes spread across the tarmac and
     // every kart a little further back than the one ahead, so all 8 bodies

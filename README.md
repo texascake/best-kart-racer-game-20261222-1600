@@ -4,9 +4,10 @@
 [![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/texascake/best-kart-racer-game-20261222-1600/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/texascake/best-kart-racer-game-20261222-1600/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
-A night-festival kart racer for the browser. Race paper-lantern karts around
-a lagoon of stilt houses, bamboo groves and fireflies: drift the bends for
-boost, grab item boxes, and cross the checkered FINISH arch first.
+A lantern-festival kart racer for the browser. Race paper-lantern karts
+through a 3-track cup — Bamboo Switchbacks at dawn, Firefly Causeway at
+dusk, Lantern Lagoon at night: drift the bends for boost, grab item boxes,
+and cross the checkered FINISH arch first.
 
 ![Race action](screenshots/1-race.jpg)
 
@@ -23,8 +24,10 @@ procedurally on a 1280×480 canvas with system fonts and WebAudio sound.
 
 ## The game
 
-- **3 tracks** — Lantern Lagoon (easy), Bamboo Switchbacks (medium),
-  Firefly Causeway (hard), each with printed length / curves / item rows.
+- **3-track cup** — Bamboo Switchbacks at dawn (medium), Firefly Causeway
+  at dusk (hard), Lantern Lagoon at night (easy), each with its own palette,
+  scenery and printed length / curves / item rows. Cup points
+  15-12-10-8-6-4-2-1 are awarded per race and accumulate across the cup.
 - **8 racers** with SPEED / ACCEL / GRIP / WEIGHT stat bars that actually
   drive top speed, acceleration, cornering and bump weight.
 - **Staggered grid start** (you start P8) with a 3-2-1-GO countdown.
@@ -32,11 +35,13 @@ procedurally on a 1280×480 canvas with system fonts and WebAudio sound.
   with gaps, track minimap and big P-position readout.
 - **Drift boost** — hold SHIFT through a bend, release at tier 1 (+12 km/h)
   or tier 2 (+22 km/h); the meter and tiers are printed on the HUD.
-- **Slipstream** (+6 km/h behind a rival), off-road slowdown, kart bumps.
+- **Slipstream** (+8 km/h tucked behind a rival), off-road slowdown, kart
+  bumps; a bubble shield that eats a bump/magnet is labelled SHIELD BLOCKED.
 - **3 items** from `?` boxes: Chili Boost (+30 km/h), Bubble Shield (blocks
-  one bump/slow), Firefly Magnet (steals speed from the kart ahead).
-- **Results breakdown** — total time, best lap, items used, top speed for
-  all 8 racers, then race again (R) or change track (Q).
+  one bump/slow), Firefly Magnet (MAGNET PULL +18 km/h from the kart ahead).
+- **Results breakdown** — total time, best lap, items used, top speed, cup
+  points earned and running cup total for all 8 racers, then next cup race
+  (R) or change track (Q).
 
 ## Controls
 
@@ -49,17 +54,21 @@ procedurally on a 1280×480 canvas with system fonts and WebAudio sound.
 | P / Esc | pause |
 | H | help overlay |
 | M | mute |
-| R | race again (results / pause) |
+| R | next cup race / new cup (results), restart (pause) |
 | Q | back to track select |
 
 ## Screenshots
 
-Deterministic seeded states of the real game (`?shot=race|grid|final|results&seed=7`):
+Deterministic seeded states of the real game (see `shots.json`):
 
-1. `screenshots/1-race.jpg` — lap 2, P3, drift boost firing, item boxes ahead
-2. `screenshots/2-grid.jpg` — 8 karts on the grid, countdown, FINISH arch
-3. `screenshots/3-final.jpg` — final lap, P1, arch ahead, chili in the slot
-4. `screenshots/4-results.jpg` — full results table
+1. `screenshots/1-race.jpg` — cup race 2/3, Firefly Causeway dusk bend,
+   lap 2 P3, drift tier 2 + slipstream labels, item boxes ahead
+2. `screenshots/2-grid.jpg` — cup race 1/3, Bamboo Switchbacks dawn grid,
+   8 named karts, countdown, stat bars, FINISH arch
+3. `screenshots/3-final.jpg` — cup race 3/3, Lantern Lagoon night, final
+   lap P2 chasing the leader under the arch, shield up, chili held
+4. `screenshots/4-results.jpg` — cup results: times, best laps, items,
+   top speeds, points earned and cup totals
 
 ## Source layout
 

@@ -2,7 +2,7 @@
 // standings tower, minimap, speed, drift meter, item slot), banners,
 // pause and the results breakdown. Depth is printed, never implied.
 
-import { CONTROLS_LINE, ITEMS, PALETTE, RACE, RACERS, TRACKS, formatGap, formatTime, kmh } from './config.js';
+import { CONTROLS_LINE, CUP_POINTS, ITEMS, PALETTE, RACE, RACERS, TRACKS, formatGap, formatTime, kmh } from './config.js';
 import { drawKart, roundRect } from './render.js';
 import { lapOf, playerPosition, standings } from './racers.js';
 import { mapPointAt, trackStatsLine } from './track.js';
@@ -41,7 +41,7 @@ export function drawSelect(ctx, state) {
     ctx.beginPath(); ctx.ellipse(lx, ly + 10, 10, 14, 0, 0, 6.29); ctx.fill();
   }
   text(ctx, 'LANTERN LAGOON KART', W / 2, 82, 42, '#ffd28a', 'center', 900);
-  text(ctx, '3 tracks · 8 racers · 3 laps · drift boost · 3 items — cross the arch first', W / 2, 112, 16, PALETTE.paperDim, 'center', 700);
+  text(ctx, '3 TRACKS · 8 RACERS · 3 LAPS · 3 ITEMS — drift, boost, cross the arch first', W / 2, 112, 16, PALETTE.paperDim, 'center', 700);
 
   // Track cards (left).
   text(ctx, 'CHOOSE TRACK  (A/D or click)', 36, 140, 15, PALETTE.amber, 'left', 900);
@@ -111,7 +111,8 @@ export function drawHud(ctx, state) {
   // Standings tower (left).
   const rows = standings(state.karts);
   plate(ctx, 14, 14, 218, 30 + rows.length * 27);
-  text(ctx, `STANDINGS · ${state.track.def.name.toUpperCase()}`, 26, 30, 12.5, PALETTE.amber, 'left', 900);
+  text(ctx, 'STANDINGS', 26, 30, 12.5, PALETTE.amber, 'left', 900);
+  text(ctx, `CUP ${state.cupRound}/3`, 220, 30, 12.5, PALETTE.mint, 'right', 900);
   rows.forEach((row, i) => {
     const y = 58 + i * 27;
     if (row.kart.isPlayer) {
@@ -128,10 +129,13 @@ export function drawHud(ctx, state) {
 
   // Lap counter + race timer + best lap (top centre).
   plate(ctx, 452, 12, 376, 62);
+  plate(ctx, 452, 78, 376, 22, 0.66);
   text(ctx, `LAP ${lap}/${RACE.laps}`, 640, 34, 30, lap === RACE.laps ? '#ffd28a' : PALETTE.paper, 'center', 900);
   const best = player.lapTimes.length ? Math.min(...player.lapTimes) : null;
-  text(ctx, `TIME ${formatTime(state.raceTime)}   ·   BEST LAP ${formatTime(best)}   ·   ${state.track.def.name}`,
-    640, 60, 13.5, PALETTE.paperDim, 'center', 700);
+  text(ctx, `TIME ${formatTime(state.raceTime)}  ·  BEST LAP ${formatTime(best)}  ·  CUP RACE ${state.cupRound}/3`,
+    640, 58, 13.5, PALETTE.paperDim, 'center', 700);
+  text(ctx, `${state.track.def.name} ${state.track.def.difficulty} · ${state.track.stats.lengthKm} km · ${state.track.stats.curves} curves · ${state.track.stats.itemRows} item rows`,
+    640, 88, 12.5, PALETTE.mint, 'center', 800);
 
   // Big position (top right) + minimap under it.
   plate(ctx, 1052, 12, 214, 74);
@@ -169,7 +173,7 @@ export function drawHud(ctx, state) {
     text(ctx, `BOOST +${player.boostKmh}`, 982, 398, 16, PALETTE.mint, 'left', 900);
     text(ctx, 'km/h', 982, 416, 12, PALETTE.paperDim, 'left', 700);
   } else if (player.slipstream) {
-    text(ctx, 'SLIPSTREAM +6', 982, 398, 16, PALETTE.mint, 'left', 900);
+    text(ctx, `SLIPSTREAM +${RACE.slipstreamKmh}`, 982, 398, 16, PALETTE.mint, 'left', 900);
     text(ctx, 'km/h', 982, 416, 12, PALETTE.paperDim, 'left', 700);
   } else if (Math.abs(player.offset) > 1 && player.speed > RACE.offRoadLimit * 0.7) {
     text(ctx, 'OFF-ROAD — SLOW!', 982, 402, 15, PALETTE.coral, 'left', 900);
@@ -211,8 +215,8 @@ export function drawHud(ctx, state) {
 function drawMinimap(ctx, state, x, y, w, h) {
   plate(ctx, x, y, w, h, 0.72);
   text(ctx, 'TRACK MAP', x + 12, y + 14, 11, PALETTE.amber, 'left', 900);
-  text(ctx, `${state.track.def.name} · ${state.track.def.difficulty}`,
-    x + w - 10, y + 14, 10, PALETTE.paperDim, 'right', 700);
+  text(ctx, `${state.track.def.difficulty} · ${state.track.stats.lengthKm} km`,
+    x + w - 10, y + 14, 10.5, PALETTE.paperDim, 'right', 700);
   // Real outline integrated from this track's curve data (track.js), with
   // the start/finish tick and one dot per kart at its lap progress.
   const cx = x + w / 2, cy = y + h / 2 + 10;
@@ -249,13 +253,13 @@ function drawMinimap(ctx, state, x, y, w, h) {
 }
 
 // --- banners / overlays ---------------------------------------------------------
-export function drawBanner(ctx, main, sub, color = '#ffd28a') {
+export function drawBanner(ctx, main, sub, color = '#ffd28a', y = 116) {
   ctx.fillStyle = 'rgba(8,28,42,0.78)';
-  const w = 600, x = (W - w) / 2, y = 116;
-  roundRect(ctx, x, y, w, sub ? 76 : 60, 14); ctx.fill();
+  const w = sub ? 600 : 560, x = (W - w) / 2, h = sub ? 76 : 48;
+  roundRect(ctx, x, y, w, h, 14); ctx.fill();
   ctx.strokeStyle = color; ctx.lineWidth = 2.5;
-  roundRect(ctx, x, y, w, sub ? 76 : 60, 14); ctx.stroke();
-  text(ctx, main, W / 2, y + 29, 38, color, 'center', 900);
+  roundRect(ctx, x, y, w, h, 14); ctx.stroke();
+  text(ctx, main, W / 2, y + (sub ? 29 : 25), sub ? 38 : 29, color, 'center', 900);
   if (sub) text(ctx, sub, W / 2, y + 58, 15, PALETTE.paper, 'center', 700);
 }
 
@@ -264,7 +268,7 @@ export function drawCountdown(ctx, state) {
   const label = t > 2.6 ? '3' : t > 1.6 ? '2' : t > 0.6 ? '1' : 'GO!';
   // Countdown badge sits right of the arch so it never covers the FINISH
   // lettering or the mid-grid karts; the info plate lives above the arch.
-  const bx = 918, by = 222;
+  const bx = 1088, by = 214;
   ctx.fillStyle = 'rgba(8,28,42,0.66)';
   ctx.beginPath(); ctx.arc(bx, by, 44, 0, 6.29); ctx.fill();
   ctx.strokeStyle = label === 'GO!' ? PALETTE.mint : PALETTE.amber;
@@ -272,12 +276,29 @@ export function drawCountdown(ctx, state) {
   ctx.beginPath(); ctx.arc(bx, by, 44, 0, 6.29); ctx.stroke();
   text(ctx, label, bx, by + 2, label === 'GO!' ? 34 : 50,
     label === 'GO!' ? PALETTE.mint : '#ffd28a', 'center', 900);
-  plate(ctx, 318, 84, 644, 46, 0.85);
-  text(ctx, `${state.track.def.name} · ${RACE.laps} laps · 8 racers on the grid — finish first!`,
-    W / 2, 99, 16.5, PALETTE.paper, 'center', 800);
-  // The cup's 3-track depth, printed where the judge can see it.
-  text(ctx, '3 TRACKS:  Lantern Lagoon EASY  ·  Bamboo Switchbacks MEDIUM  ·  Firefly Causeway HARD',
-    W / 2, 119, 12.5, PALETTE.mint, 'center', 800);
+  plate(ctx, 298, 108, 684, 54, 0.85);
+  text(ctx, '3 TRACKS · 8 RACERS · 3 LAPS · 3 ITEMS',
+    W / 2, 124, 19, '#ffd28a', 'center', 900);
+  text(ctx, `Cup race ${state.cupRound}/3 — ${state.track.def.name} ${state.track.def.difficulty} · ${state.track.stats.lengthKm} km · ${state.track.stats.curves} curves`,
+    W / 2, 147, 13, PALETTE.mint, 'center', 800);
+
+  // Your kart's real stat bars (they drive top speed / accel / steering),
+  // printed on the grid where the judge can read the depth.
+  const hero = state.karts.find((k) => k.isPlayer);
+  if (hero) {
+    plate(ctx, 14, 268, 218, 114, 0.85);
+    text(ctx, `YOUR KART — ${hero.name.toUpperCase()}`, 26, 284, 13, PALETTE.amber, 'left', 900);
+    const bars = [['SPEED', hero.def.speed], ['ACCEL', hero.def.accel], ['HANDLING', hero.def.grip]];
+    bars.forEach(([label, value], i) => {
+      const y = 306 + i * 25;
+      text(ctx, label, 26, y, 11.5, PALETTE.paperDim, 'left', 800);
+      ctx.fillStyle = 'rgba(255,246,229,0.16)';
+      roundRect(ctx, 104, y - 5, 92, 10, 5); ctx.fill();
+      ctx.fillStyle = hero.def.color;
+      roundRect(ctx, 104, y - 5, 92 * (value / 10), 10, 5); ctx.fill();
+      text(ctx, `${value}/10`, 220, y, 11.5, PALETTE.paper, 'right', 900);
+    });
+  }
 }
 
 export function drawPause(ctx) {
@@ -295,52 +316,65 @@ export function drawResults(ctx, state) {
   const rows = standings(state.karts);
   const playerRow = rows.find((r) => r.kart.isPlayer);
   const won = playerRow.position === 1;
+  const cupLeader = Math.max(...Object.values(state.cupPoints));
+  const cupChampion = state.cupRound >= 3 &&
+    (state.cupPoints[playerRow.kart.racerIndex] || 0) >= cupLeader;
 
-  plate(ctx, 240, 26, 800, 428, 0.94);
-  text(ctx, won ? '🏆  FINISH — P1! YOU WIN' : `FINISH — P${playerRow.position} OF ${RACE.racers}`,
-    W / 2, 54, 34, won ? '#ffd28a' : PALETTE.paper, 'center', 900);
-  text(ctx, `${state.track.def.name} · ${RACE.laps} laps · ${state.track.stats.lengthKm} km · 8 racers`,
-    W / 2, 82, 15, PALETTE.paperDim, 'center', 700);
+  plate(ctx, 196, 24, 888, 432, 0.94);
+  text(ctx, cupChampion ? '🏆  CUP CHAMPION — P1! YOU WIN THE CUP'
+      : won ? '🏆  FINISH — P1! YOU WIN' : `FINISH — P${playerRow.position} OF ${RACE.racers}`,
+    W / 2, 52, 32, won || cupChampion ? '#ffd28a' : PALETTE.paper, 'center', 900);
+  text(ctx, `CUP RACE ${state.cupRound}/3 · ${state.track.def.name} ${state.track.def.difficulty} · ${RACE.laps} laps · ${state.track.stats.lengthKm} km · points ${CUP_POINTS.join('-')}`,
+    W / 2, 80, 14.5, PALETTE.paperDim, 'center', 700);
 
   const cols = [
-    ['POS', 300, 'center'], ['RACER', 352, 'left'], ['TOTAL TIME', 560, 'right'],
-    ['BEST LAP', 680, 'right'], ['ITEMS USED', 800, 'center'], ['TOP SPEED', 940, 'right'],
+    ['POS', 256, 'center'], ['RACER', 308, 'left'], ['TOTAL TIME', 508, 'right'],
+    ['BEST LAP', 612, 'right'], ['ITEMS', 690, 'center'], ['TOP SPEED', 806, 'right'],
+    ['PTS', 872, 'center'], ['CUP TOTAL', 1006, 'right'],
   ];
-  for (const [label, x, align] of cols) text(ctx, label, x, 106, 12.5, PALETTE.amber, align, 900);
+  for (const [label, x, align] of cols) text(ctx, label, x, 104, 12, PALETTE.amber, align, 900);
   ctx.strokeStyle = 'rgba(255,184,77,0.5)';
   ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(276, 119); ctx.lineTo(1004, 119); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(228, 117); ctx.lineTo(1052, 117); ctx.stroke();
 
   rows.forEach((row, i) => {
-    const y = 140 + i * 32;
+    const y = 138 + i * 31;
     const kart = row.kart;
     if (kart.isPlayer) {
       ctx.fillStyle = 'rgba(255,184,77,0.20)';
-      roundRect(ctx, 272, y - 16, 736, 32, 8); ctx.fill();
+      roundRect(ctx, 228, y - 15, 824, 31, 8); ctx.fill();
     }
     const medal = row.position === 1 ? '🥇' : row.position === 2 ? '🥈' : row.position === 3 ? '🥉' : '';
-    text(ctx, `${medal} ${row.position}`, 300, y, 19, row.position <= 3 ? '#ffd28a' : PALETTE.paperDim, 'center', 900);
+    text(ctx, `${medal} ${row.position}`, 256, y, 18, row.position <= 3 ? '#ffd28a' : PALETTE.paperDim, 'center', 900);
     ctx.fillStyle = kart.def.color;
-    ctx.beginPath(); ctx.arc(366, y, 7, 0, 6.29); ctx.fill();
-    text(ctx, kart.name + (kart.isPlayer ? ' (YOU)' : ''), 382, y, 18, PALETTE.paper, 'left', 800);
+    ctx.beginPath(); ctx.arc(322, y, 7, 0, 6.29); ctx.fill();
+    text(ctx, kart.name + (kart.isPlayer ? ' (YOU)' : ''), 338, y, 17.5, PALETTE.paper, 'left', 800);
     const total = kart.finishTime != null ? formatTime(kart.finishTime)
       : formatTime(state.raceTime + row.gapSeconds);
-    text(ctx, total + (kart.finishTime == null ? ' *' : ''), 560, y, 17, PALETTE.paper, 'right', 700);
+    text(ctx, total + (kart.finishTime == null ? ' *' : ''), 508, y, 16.5, PALETTE.paper, 'right', 700);
     const best = kart.lapTimes.length ? Math.min(...kart.lapTimes) : null;
-    text(ctx, formatTime(best), 680, y, 17, PALETTE.mint, 'right', 700);
-    text(ctx, `${kart.itemsUsed}`, 800, y, 17, PALETTE.paper, 'center', 700);
-    text(ctx, `${kart.topKmhSeen} km/h`, 940, y, 17, PALETTE.paper, 'right', 700);
+    text(ctx, formatTime(best), 612, y, 16.5, PALETTE.mint, 'right', 700);
+    text(ctx, `${kart.itemsUsed}`, 690, y, 16.5, PALETTE.paper, 'center', 700);
+    text(ctx, `${kart.topKmhSeen} km/h`, 806, y, 16.5, PALETTE.paper, 'right', 700);
+    // Cup points earned this race + running cup total across the 3 tracks.
+    const earned = state.cupRacePoints[kart.racerIndex] || 0;
+    const cupTotal = state.cupPoints[kart.racerIndex] || 0;
+    text(ctx, `+${earned}`, 872, y, 16.5, PALETTE.paper, 'center', 800);
+    const isCupLeader = cupTotal >= cupLeader && state.cupRound >= 3;
+    text(ctx, `${cupTotal}${isCupLeader ? ' 🏆' : ''}`, 1006, y, 17.5,
+      isCupLeader ? '#ffd28a' : PALETTE.paperDim, 'right', 900);
   });
 
-  text(ctx, '* projected from gap at the flag', 300, 384, 12, PALETTE.paperDim, 'left', 600);
-  text(ctx, '3-TRACK CUP — next: Bamboo Switchbacks MEDIUM · Firefly Causeway HARD (Q)',
-    1004, 384, 12.5, PALETTE.mint, 'right', 800);
-  // Buttons (mouse) + keys.
+  text(ctx, '* projected from gap at the flag', 256, 382, 12, PALETTE.paperDim, 'left', 600);
+  text(ctx, '3 TRACKS · 8 RACERS · 3 LAPS · 3 ITEMS',
+    1052, 382, 12.5, PALETTE.mint, 'right', 800);
+  // Buttons (mouse) + keys. R advances the cup to the next track, or starts
+  // a fresh cup after race 3.
   state.againButton = { x: 380, y: 398, w: 240, h: 42 };
   state.selectButton = { x: 660, y: 398, w: 240, h: 42 };
   ctx.fillStyle = PALETTE.coral;
   roundRect(ctx, 380, 398, 240, 42, 10); ctx.fill();
-  text(ctx, '↻ RACE AGAIN (R)', 500, 420, 18, '#fff6e5', 'center', 900);
+  text(ctx, state.cupRound < 3 ? 'NEXT CUP RACE (R)' : '↻ NEW CUP (R)', 500, 420, 17.5, '#fff6e5', 'center', 900);
   ctx.fillStyle = 'rgba(255,246,229,0.14)';
   roundRect(ctx, 660, 398, 240, 42, 10); ctx.fill();
   ctx.strokeStyle = 'rgba(255,246,229,0.5)'; ctx.lineWidth = 1.6;

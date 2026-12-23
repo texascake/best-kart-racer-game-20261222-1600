@@ -33,10 +33,10 @@ export function drawGuide(ctx, state) {
     `Start P8 of 8. Finish ${RACE.laps} laps first to win.`,
     `Hold SHIFT + steer in a bend to drift.`,
     `Release at tier 1 for +${RACE.driftBoostKmh1} km/h, tier 2 for +${RACE.driftBoostKmh2} km/h.`,
-    'Sit behind a rival for SLIPSTREAM +6 km/h.',
+    'Sit behind a rival for SLIPSTREAM +8 km/h.',
     'Off the tarmac you slow hard — stay on the road.',
     'Bumps cost speed; heavier racers push harder.',
-    'Rivals rubber-band mildly (±4%) so races stay close.',
+    '3-track cup: points 15-12-10-8-6-4-2-1 per race, totals carry over.',
   ];
   driving.forEach((line, i) => {
     text(ctx, '•  ' + line, lx, 178 + i * 24, 14.5, PALETTE.paper, 'left', 600);
