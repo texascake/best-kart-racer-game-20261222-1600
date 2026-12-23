@@ -1,41 +1,46 @@
 {
  "competition": "best-kart-racer-game-20261222-1600",
  "entry": "Lantern Lagoon Kart",
- "version": "v2 polish (benk: poles dulu sebelum submit, 23 Dec 00:04 WIB)",
+ "version": "v3 cup edition (benk approved build 23 Dec 08:22 WIB; round1 v2 rank 915/3712)",
  "gate": {
   "mock_a_min": 80,
   "mock_b_min": 75
  },
- "method": "Two independent blind subagent judges, different lenses, screenshots read at final 1280x480, blind to v1 scores and each other. Mock is a defect brake, not a rank prediction.",
+ "method": "Two independent blind subagent judges per pass, different lenses, screenshots at final 1280x480, blind to prior scores. Mock is a defect brake, not a rank prediction. Two passes: pre-fix A86/B87, post-fix A87/B86.",
  "mock_a": {
-  "score": 88,
+  "score": 87,
   "criteria": {
    "track": 17,
    "grid": 16,
    "items": 18,
-   "lap_counter": 19,
+   "lap_counter": 18,
    "finish": 18
   },
   "lens": "Pairwise screenshot comparison vs a typical rival set",
-  "notes": "Every brief noun unmistakable: lantern-lit track with minimap, eight-racer grid with countdown, oversized ? boxes + labelled Chili Boost, huge lap counters, checkered FINISH arch + detailed P1 results. Weaknesses: road straight/same backdrop across shots, small overlapping rival karts on grid, no visible rivals in final-lap shot despite +0.3s gap, chevrons cross standings, FINAL LAP banner overlaps arch, results total-time gaps vs standings gaps differ (different moments)."
+  "notes": "Complete cup arc across three visibly distinct tracks; quantified depth everywhere; headline HUD legible; item system unmistakable. Defects: HUD coverage, same rear-view kart model recoloured, oversized player kart, flat grid spacing, roads read straight, FINISH gantry over start grid, dimmed HUD at results edges."
  },
  "mock_b": {
-  "score": 88,
+  "score": 86,
   "criteria": {
-   "track": 17,
-   "grid": 17,
+   "track": 18,
+   "grid": 16,
    "items": 17,
    "lap_counter": 19,
-   "finish": 18
+   "finish": 16
   },
   "lens": "Completeness/depth audit against brief + source outline",
-  "notes": "All four brief elements unmistakable, reinforced with printed depth: track map, named difficulty, 3-track cup strip, standings, drift/item labels, results breakdown."
+  "notes": "Three distinct circuits with stats/minimaps, 8-racer grid with stat bars, two named held items + shield event, excellent lap counters, cup results with consistent points arithmetic; printed numbers backed by code outline (2609 lines/9 files). Defects: no shot shows crossing first in P1 (final shot P2), final-lap timing vs results not reconciling, grid spacing uneven, HUD dense."
+ },
+ "v2": {
+  "mock_a": 88,
+  "mock_b": 88,
+  "timestamp_wib": "2026-12-23T00:07:00+07:00"
  },
  "v1": {
   "mock_a": 84,
   "mock_b": 81,
   "timestamp_wib": "2026-12-22T23:55:00+07:00"
  },
- "timestamp_wib": "2026-12-23T00:07:00+07:00",
- "verdict": "PASS both gates (A 88 >= 80, B 88 >= 75), up from v1 A84/B81. Remaining risks are polish-level (backdrop repetition, small grid rivals), not brief-level."
+ "timestamp_wib": "2026-12-23T08:31:00+07:00",
+ "verdict": "PASS both gates (A 87 >= 80, B 86 >= 75) but NOT clearly above v2 88/88 on mock numbers. Mock is a brake, not a predictor: v3 fixes v2's judged defects (one track/straight in all shots, other tracks text-only, no rival in final shot, banner/arch overlap) and adds cup/stat/item depth; remaining defects are art/HUD-density level. Benk decides on screenshots before any submit."
 }
